@@ -1,5 +1,5 @@
 import { describe, it, expect } from "vitest";
-import { buildReviewQueue } from "@/lib/mastery/reviewQueue";
+import { buildReviewQueue, scheduleNextReview } from "@/lib/mastery/reviewQueue";
 import { VocabularyItem, GrammarConcept } from "@/lib/mastery/types";
 
 function makeVocab(overrides: Partial<VocabularyItem> = {}): VocabularyItem {
@@ -63,5 +63,24 @@ describe("buildReviewQueue", () => {
     );
     const queue = buildReviewQueue(allOverdue, [], 20);
     expect(queue.length).toBeLessThanOrEqual(20);
+  });
+
+  it("waterfalls and backfills to fill entire sessionTargetCount when high-priority tiers are empty", () => {
+    // 25 WEAK items, 0 OVERDUE items
+    const weakItems = Array.from({ length: 25 }).map((_, i) =>
+      makeVocab({ lemma_de: `weak${i}`, mastery_score: 0.2 })
+    );
+    const queue = buildReviewQueue(weakItems, [], 20);
+    // Should backfill to 20 instead of dropping to Math.floor(20 * 0.3) = 6
+    expect(queue).toHaveLength(20);
+  });
+});
+
+describe("scheduleNextReview", () => {
+  it("schedules immediate review (due now) when mastery is below 0.3", () => {
+    const nextDue = scheduleNextReview({ mastery_score: 0.1 });
+    expect(nextDue).not.toBeNull();
+    expect(typeof nextDue).toBe("string");
+    expect(new Date(nextDue!).getTime()).toBeLessThanOrEqual(Date.now() + 1000);
   });
 });

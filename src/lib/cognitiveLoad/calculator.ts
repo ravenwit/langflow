@@ -11,7 +11,13 @@ export function calculateCognitiveLoadIndex(input: CognitiveLoadInput): Cognitiv
   const switch_delta = Math.max(0, current_code_switch_rate - phase_expected_switch_rate);
   const codeswitching_signal = Math.min(1, switch_delta * 2);
 
-  const raw = latency_ratio * 0.3 + error_signal * 0.3 + replay_signal * 0.15 + skip_signal * 0.15 + codeswitching_signal * 0.1;
+  const raw =
+    latency_ratio * 0.35 +
+    error_signal * 0.30 +
+    replay_signal * 0.15 +
+    skip_signal * 0.10 +
+    codeswitching_signal * 0.10;
+
   const load_index = Math.max(0, Math.min(1, raw));
 
   let load_level: LoadLevel;

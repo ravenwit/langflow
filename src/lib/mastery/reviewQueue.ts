@@ -66,11 +66,34 @@ export function buildReviewQueue(
   };
 
   const result: ReviewItem[] = [];
+  const selectedKeys = new Set<string>();
+
+  const getItemKey = (item: ReviewItem): string => {
+    if (item.item_type === "VOCABULARY") return `v:${(item as VocabularyItem).lemma_de}`;
+    return `g:${(item as GrammarConcept).concept_id}`;
+  };
+
+  // Pass 1: Proportional quota allocation
   for (const item of combined) {
     if (result.length >= sessionTargetCount) break;
-    if (counts[item.priority_tier] < limits[item.priority_tier]) {
-      counts[item.priority_tier] += 1;
+    const tier = item.priority_tier;
+    const limit = limits[tier] ?? 0;
+    if (counts[tier] < limit) {
+      counts[tier] += 1;
       result.push(item);
+      selectedKeys.add(getItemKey(item));
+    }
+  }
+
+  // Pass 2: Waterfall backfill from remaining items in priority order
+  if (result.length < sessionTargetCount) {
+    for (const item of combined) {
+      if (result.length >= sessionTargetCount) break;
+      const key = getItemKey(item);
+      if (!selectedKeys.has(key)) {
+        selectedKeys.add(key);
+        result.push(item);
+      }
     }
   }
 
@@ -86,8 +109,11 @@ export function scheduleNextReview(item: { mastery_score: number; next_review_du
     }
   }
   const intervalDays = spacedRepetitionScheduler(item.mastery_score);
-  if (intervalDays === 0) return null;
   const next = new Date();
+  if (intervalDays === 0) {
+    // Immediate review: set to current timestamp
+    return next.toISOString();
+  }
   next.setDate(next.getDate() + intervalDays);
   return next.toISOString();
 }

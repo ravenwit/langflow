@@ -139,6 +139,13 @@ describe("updateInterestWeights", () => {
 });
 
 describe("advanceMonthPhase", () => {
+  it("does not advance phase when total_sessions is 0", () => {
+    const profile = makeProfile({ total_sessions: 0, current_month_phase: 1 });
+    const advanced = advanceMonthPhase(profile);
+    expect(advanced).toBe(false);
+    expect(profile.current_month_phase).toBe(1);
+  });
+
   it("advances phase when total_sessions is a multiple of 20 and phase < 6", () => {
     const profile = makeProfile({ total_sessions: 20, current_month_phase: 1 });
     advanceMonthPhase(profile);
@@ -153,11 +160,21 @@ describe("advanceMonthPhase", () => {
 });
 
 describe("updateCognitiveProfile", () => {
-  it("increments total_sessions and appends session log", () => {
-    const profile = makeProfile({ total_sessions: 5, session_log: [] });
-    const summary = makeSummary({ session_id: "s1", mean_response_latency: 3500 });
+  it("increments total_sessions and appends session log without premature phase advancement on session 1", () => {
+    const profile = makeProfile({ total_sessions: 0, current_month_phase: 1, session_log: [] });
+    const summary = makeSummary({ session_id: "s1", mean_response_latency: 3500, total_turns: 4 });
     updateCognitiveProfile(profile, summary);
-    expect(profile.total_sessions).toBe(6);
+    expect(profile.total_sessions).toBe(1);
+    expect(profile.current_month_phase).toBe(1);
+    expect(profile.total_minutes).toBeGreaterThan(0);
     expect(profile.session_log).toHaveLength(1);
+  });
+
+  it("advances phase on completing the 20th session", () => {
+    const profile = makeProfile({ total_sessions: 19, current_month_phase: 1, session_log: [] });
+    const summary = makeSummary({ session_id: "s20", mean_response_latency: 2500, total_turns: 4 });
+    updateCognitiveProfile(profile, summary);
+    expect(profile.total_sessions).toBe(20);
+    expect(profile.current_month_phase).toBe(2);
   });
 });

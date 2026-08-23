@@ -54,6 +54,14 @@ describe("detectCodeSwitches", () => {
     expect(result).toEqual([]);
   });
 
+  it("does not flag authentic German vocabulary or technical terms as English", () => {
+    const result1 = detectCodeSwitches("Ich habe das Ergebnis bereits geprüft");
+    expect(result1).toEqual([]);
+
+    const result2 = detectCodeSwitches("Ich habe die Simulation für das Modell gestartet");
+    expect(result2).toEqual([]);
+  });
+
   it("returns L1 tokens not matching German indicators", () => {
     const result = detectCodeSwitches("the Ich lese book");
     expect(result).toContain("the");
@@ -264,6 +272,35 @@ describe("updateVocabularyMastery", () => {
     const buchUpdate = result.word_updates.find((u) => u.word_de === "Buch");
     expect(buchUpdate?.correct_production_increment).toBe(0);
     expect(buchUpdate?.errors_added).toBe(1);
+  });
+
+  it("correctly flags target word when learner produces an erroneous spoken form", () => {
+    const verbTurn: DialogueTurn = {
+      speaker: "AI_AGENT",
+      text_de: "Ich habe gelesen",
+      text_l1: "I have read",
+      word_card_set: [
+        { word_de: "Ich", grammatical_role: "SUBJ", correct_position: 1 },
+        { word_de: "habe", grammatical_role: "AUX", correct_position: 2 },
+        { word_de: "gelesen", grammatical_role: "VERB", correct_position: 3 },
+      ],
+    };
+
+    const performance: Parameters<typeof updateVocabularyMastery>[1] = {
+      response_latency_ms: 1200,
+      lexical_score: 0.7,
+      grammar_errors: [
+        { error_type: "CONJUGATION", incorrect_form: "geliest", correct_form: "gelesen", concept_id: "c-past", severity: "MODERATE" }
+      ],
+      pronunciation_score: { score: 0.9, problem_phonemes: [] },
+      l1_insertions: [],
+      completion_method: "ORAL",
+    };
+
+    const result = updateVocabularyMastery(verbTurn, performance);
+    const gelesenUpdate = result.word_updates.find((u) => u.word_de === "gelesen");
+    expect(gelesenUpdate?.correct_production_increment).toBe(0);
+    expect(gelesenUpdate?.errors_added).toBe(1);
   });
 
   it("handles empty word_card_set", () => {

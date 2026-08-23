@@ -44,14 +44,17 @@ export function updateCodeSwitchFrequency(profile: UserProfile, summary: Session
   return profile.code_switch_frequency;
 }
 
-export function updateInterestWeights(profile: UserProfile, summary: SessionSummary): void {
+export function updateInterestWeights(profile: UserProfile, summary: SessionSummary & { domain_tag?: string }): void {
   const baseline = profile.cognitive_profile.average_processing_lag_ms || 0;
   if (baseline <= 0) return;
 
   summary.performance_log.forEach((turn) => {
     if (turn.response_latency_ms < baseline * 0.8) {
-      const domainLabel = summary.session_id; // fallback if domain not stored
-      const domain = profile.interest_domains.find((d) => d.domain_label === domainLabel);
+      const domainLabel = summary.domain_tag || summary.session_id;
+      let domain = profile.interest_domains.find((d) => d.domain_label === domainLabel);
+      if (!domain && profile.interest_domains.length > 0) {
+        domain = profile.interest_domains[0];
+      }
       if (domain) {
         domain.domain_weight = Math.min(1.0, domain.domain_weight + 0.05);
       }
@@ -66,6 +69,7 @@ export function updateAnxietySignals(profile: UserProfile, anxietyEvents: number
 
 export function advanceMonthPhase(profile: UserProfile): boolean {
   if (
+    profile.total_sessions > 0 &&
     profile.total_sessions % 20 === 0 &&
     profile.current_month_phase < 6
   ) {
@@ -82,11 +86,13 @@ export function updateCognitiveProfile(profile: UserProfile, summary: SessionSum
   updateCodeSwitchFrequency(profile, summary);
   updateInterestWeights(profile, summary);
   updateAnxietySignals(profile, 0);
-  advanceMonthPhase(profile);
 
   profile.total_sessions += 1;
-  profile.total_minutes += 0;
+  const estimatedMinutes = Math.max(1, Math.round((summary.total_turns * (summary.mean_response_latency || 2500)) / 60000));
+  profile.total_minutes += estimatedMinutes;
   profile.session_log = [...profile.session_log, summary];
+
+  advanceMonthPhase(profile);
 
   return profile;
 }

@@ -10,7 +10,16 @@ export function updateVocabularyMastery(turn: DialogueTurn, performance: OralPer
 } {
   const wordSet = turn.word_card_set || [];
   const wordUpdates = wordSet.map((card) => {
-    const wasCorrect = !performance.grammar_errors.some((e) => e.incorrect_form === card.word_de);
+    const cardClean = card.word_de.toLowerCase().replace(/[^a-zäöüß]/g, "");
+    const hasError = performance.grammar_errors.some((e) => {
+      const correctClean = (e.correct_form || "").toLowerCase().replace(/[^a-zäöüß]/g, "");
+      const incorrectClean = (e.incorrect_form || "").toLowerCase().replace(/[^a-zäöüß]/g, "");
+      return (
+        (correctClean.length > 0 && (correctClean === cardClean || correctClean.includes(cardClean))) ||
+        (incorrectClean.length > 0 && (incorrectClean === cardClean || incorrectClean.includes(cardClean)))
+      );
+    });
+    const wasCorrect = !hasError;
     const errorsAdded = wasCorrect ? 0 : 1;
 
     return {
