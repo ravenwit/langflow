@@ -8,7 +8,7 @@ const supabase = createClient(supabaseUrl, supabaseAnonKey);
 export async function createUserProfile(profile: Omit<UserProfile, "created_at" | "updated_at">): Promise<UserProfile> {
   const { data, error } = await supabase
     .from("user_profiles")
-    .insert(profile as any)
+    .upsert(profile as any, { onConflict: "user_id" })
     .select()
     .single();
 

@@ -314,3 +314,28 @@ CREATE TABLE IF NOT EXISTS feedback_logs (
 DROP TRIGGER IF EXISTS trg_feedback_logs_updated_at ON feedback_logs;
 CREATE TRIGGER trg_feedback_logs_updated_at BEFORE UPDATE ON feedback_logs
   FOR EACH ROW EXECUTE FUNCTION update_updated_at();
+
+-- ============================================================
+-- 13. PERMISSIONS & ROW LEVEL SECURITY (RLS) CONFIGURATION
+-- ============================================================
+GRANT USAGE ON SCHEMA public TO postgres, anon, authenticated, service_role;
+GRANT ALL PRIVILEGES ON ALL TABLES IN SCHEMA public TO postgres, anon, authenticated, service_role;
+GRANT ALL PRIVILEGES ON ALL SEQUENCES IN SCHEMA public TO postgres, anon, authenticated, service_role;
+GRANT ALL PRIVILEGES ON ALL ROUTINES IN SCHEMA public TO postgres, anon, authenticated, service_role;
+
+ALTER DEFAULT PRIVILEGES IN SCHEMA public GRANT ALL ON TABLES TO postgres, anon, authenticated, service_role;
+ALTER DEFAULT PRIVILEGES IN SCHEMA public GRANT ALL ON SEQUENCES TO postgres, anon, authenticated, service_role;
+ALTER DEFAULT PRIVILEGES IN SCHEMA public GRANT ALL ON ROUTINES TO postgres, anon, authenticated, service_role;
+
+ALTER TABLE IF EXISTS user_profiles DISABLE ROW LEVEL SECURITY;
+ALTER TABLE IF EXISTS vocabulary_items DISABLE ROW LEVEL SECURITY;
+ALTER TABLE IF EXISTS grammar_concepts DISABLE ROW LEVEL SECURITY;
+ALTER TABLE IF EXISTS scenarios DISABLE ROW LEVEL SECURITY;
+ALTER TABLE IF EXISTS session_states DISABLE ROW LEVEL SECURITY;
+ALTER TABLE IF EXISTS session_summaries DISABLE ROW LEVEL SECURITY;
+ALTER TABLE IF EXISTS turn_deliveries DISABLE ROW LEVEL SECURITY;
+ALTER TABLE IF EXISTS kinesthetic_task_logs DISABLE ROW LEVEL SECURITY;
+ALTER TABLE IF EXISTS oral_performances DISABLE ROW LEVEL SECURITY;
+ALTER TABLE IF EXISTS cognitive_load_logs DISABLE ROW LEVEL SECURITY;
+ALTER TABLE IF EXISTS progression_logs DISABLE ROW LEVEL SECURITY;
+ALTER TABLE IF EXISTS feedback_logs DISABLE ROW LEVEL SECURITY;
