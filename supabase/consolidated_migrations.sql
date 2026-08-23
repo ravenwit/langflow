@@ -32,7 +32,31 @@ BEGIN
 END;
 $$ LANGUAGE plpgsql;
 
--- 1. VOCABULARY ITEMS
+-- ============================================================
+-- 1. USER PROFILES (Root entity referenced by sessions, vocab, logs)
+-- ============================================================
+CREATE TABLE IF NOT EXISTS user_profiles (
+  user_id UUID PRIMARY KEY DEFAULT uuid_generate_v4(),
+  current_month_phase INTEGER NOT NULL DEFAULT 1 CHECK (current_month_phase BETWEEN 1 AND 6),
+  cognitive_profile JSONB NOT NULL DEFAULT '{}'::jsonb,
+  interest_domains JSONB NOT NULL DEFAULT '[]'::jsonb,
+  daily_contexts TEXT[] NOT NULL DEFAULT '{}',
+  native_language TEXT NOT NULL DEFAULT 'English',
+  code_switch_frequency DOUBLE PRECISION NOT NULL DEFAULT 0.0,
+  session_log JSONB NOT NULL DEFAULT '[]'::jsonb,
+  total_sessions INTEGER NOT NULL DEFAULT 0,
+  total_minutes INTEGER NOT NULL DEFAULT 0,
+  created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+  updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);
+
+DROP TRIGGER IF EXISTS trg_profile_updated_at ON user_profiles;
+CREATE TRIGGER trg_profile_updated_at BEFORE UPDATE ON user_profiles
+  FOR EACH ROW EXECUTE FUNCTION update_updated_at();
+
+-- ============================================================
+-- 2. VOCABULARY ITEMS
+-- ============================================================
 CREATE TABLE IF NOT EXISTS vocabulary_items (
   id UUID PRIMARY KEY DEFAULT uuid_generate_v4(),
   user_id UUID REFERENCES user_profiles(user_id) ON DELETE CASCADE,
@@ -62,7 +86,9 @@ DROP TRIGGER IF EXISTS trg_vocab_updated_at ON vocabulary_items;
 CREATE TRIGGER trg_vocab_updated_at BEFORE UPDATE ON vocabulary_items
   FOR EACH ROW EXECUTE FUNCTION update_updated_at();
 
--- 2. GRAMMAR CONCEPTS
+-- ============================================================
+-- 3. GRAMMAR CONCEPTS
+-- ============================================================
 CREATE TABLE IF NOT EXISTS grammar_concepts (
   concept_id UUID PRIMARY KEY DEFAULT uuid_generate_v4(),
   concept_label TEXT NOT NULL,
@@ -86,27 +112,34 @@ DROP TRIGGER IF EXISTS trg_grammar_updated_at ON grammar_concepts;
 CREATE TRIGGER trg_grammar_updated_at BEFORE UPDATE ON grammar_concepts
   FOR EACH ROW EXECUTE FUNCTION update_updated_at();
 
--- 3. USER PROFILES
-CREATE TABLE IF NOT EXISTS user_profiles (
-  user_id UUID PRIMARY KEY DEFAULT uuid_generate_v4(),
-  current_month_phase INTEGER NOT NULL DEFAULT 1 CHECK (current_month_phase BETWEEN 1 AND 6),
-  cognitive_profile JSONB NOT NULL DEFAULT '{}'::jsonb,
-  interest_domains JSONB NOT NULL DEFAULT '[]'::jsonb,
-  daily_contexts TEXT[] NOT NULL DEFAULT '{}',
-  native_language TEXT NOT NULL DEFAULT 'English',
-  code_switch_frequency DOUBLE PRECISION NOT NULL DEFAULT 0.0,
-  session_log JSONB NOT NULL DEFAULT '[]'::jsonb,
-  total_sessions INTEGER NOT NULL DEFAULT 0,
-  total_minutes INTEGER NOT NULL DEFAULT 0,
+-- ============================================================
+-- 4. SCENARIOS
+-- ============================================================
+CREATE TABLE IF NOT EXISTS scenarios (
+  scenario_id UUID PRIMARY KEY DEFAULT uuid_generate_v4(),
+  generated_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+  domain_tag TEXT NOT NULL,
+  context_tag TEXT NOT NULL,
+  difficulty_level cefr_level NOT NULL,
+  target_grammar_concepts TEXT[] NOT NULL DEFAULT '{}',
+  target_vocabulary TEXT[] NOT NULL DEFAULT '{}',
+  scenario_premise TEXT NOT NULL DEFAULT '',
+  scenario_premise_l1 TEXT NOT NULL DEFAULT '',
+  dialogue_turns JSONB NOT NULL DEFAULT '[]'::jsonb,
+  review_concepts_embedded TEXT[] NOT NULL DEFAULT '{}',
   created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
   updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
 );
 
-DROP TRIGGER IF EXISTS trg_profile_updated_at ON user_profiles;
-CREATE TRIGGER trg_profile_updated_at BEFORE UPDATE ON user_profiles
+CREATE INDEX IF NOT EXISTS idx_scenarios_difficulty ON scenarios(difficulty_level);
+
+DROP TRIGGER IF EXISTS trg_scenarios_updated_at ON scenarios;
+CREATE TRIGGER trg_scenarios_updated_at BEFORE UPDATE ON scenarios
   FOR EACH ROW EXECUTE FUNCTION update_updated_at();
 
--- 4. SESSION STATES
+-- ============================================================
+-- 5. SESSION STATES
+-- ============================================================
 CREATE TABLE IF NOT EXISTS session_states (
   session_id UUID PRIMARY KEY DEFAULT uuid_generate_v4(),
   user_id UUID NOT NULL REFERENCES user_profiles(user_id) ON DELETE CASCADE,
@@ -131,7 +164,9 @@ DROP TRIGGER IF EXISTS trg_session_updated_at ON session_states;
 CREATE TRIGGER trg_session_updated_at BEFORE UPDATE ON session_states
   FOR EACH ROW EXECUTE FUNCTION update_updated_at();
 
--- 5. SESSION SUMMARIES
+-- ============================================================
+-- 6. SESSION SUMMARIES
+-- ============================================================
 CREATE TABLE IF NOT EXISTS session_summaries (
   session_id UUID PRIMARY KEY DEFAULT uuid_generate_v4(),
   summary_id UUID DEFAULT uuid_generate_v4(),
@@ -158,30 +193,9 @@ DROP TRIGGER IF EXISTS trg_session_summaries_updated_at ON session_summaries;
 CREATE TRIGGER trg_session_summaries_updated_at BEFORE UPDATE ON session_summaries
   FOR EACH ROW EXECUTE FUNCTION update_updated_at();
 
--- 6. SCENARIOS
-CREATE TABLE IF NOT EXISTS scenarios (
-  scenario_id UUID PRIMARY KEY DEFAULT uuid_generate_v4(),
-  generated_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
-  domain_tag TEXT NOT NULL,
-  context_tag TEXT NOT NULL,
-  difficulty_level cefr_level NOT NULL,
-  target_grammar_concepts TEXT[] NOT NULL DEFAULT '{}',
-  target_vocabulary TEXT[] NOT NULL DEFAULT '{}',
-  scenario_premise TEXT NOT NULL DEFAULT '',
-  scenario_premise_l1 TEXT NOT NULL DEFAULT '',
-  dialogue_turns JSONB NOT NULL DEFAULT '[]'::jsonb,
-  review_concepts_embedded TEXT[] NOT NULL DEFAULT '{}',
-  created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
-  updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
-);
-
-CREATE INDEX IF NOT EXISTS idx_scenarios_difficulty ON scenarios(difficulty_level);
-
-DROP TRIGGER IF EXISTS trg_scenarios_updated_at ON scenarios;
-CREATE TRIGGER trg_scenarios_updated_at BEFORE UPDATE ON scenarios
-  FOR EACH ROW EXECUTE FUNCTION update_updated_at();
-
+-- ============================================================
 -- 7. TURN DELIVERIES
+-- ============================================================
 CREATE TABLE IF NOT EXISTS turn_deliveries (
   log_id UUID PRIMARY KEY DEFAULT uuid_generate_v4(),
   turn_index INTEGER NOT NULL,
@@ -197,7 +211,9 @@ DROP TRIGGER IF EXISTS trg_turn_deliveries_updated_at ON turn_deliveries;
 CREATE TRIGGER trg_turn_deliveries_updated_at BEFORE UPDATE ON turn_deliveries
   FOR EACH ROW EXECUTE FUNCTION update_updated_at();
 
+-- ============================================================
 -- 8. KINESTHETIC TASK LOGS
+-- ============================================================
 CREATE TABLE IF NOT EXISTS kinesthetic_task_logs (
   log_id UUID PRIMARY KEY DEFAULT uuid_generate_v4(),
   task_type TEXT NOT NULL CHECK (task_type IN ('WORD_CARD', 'CLASSIFICATION')),
@@ -216,7 +232,9 @@ DROP TRIGGER IF EXISTS trg_kinesthetic_task_logs_updated_at ON kinesthetic_task_
 CREATE TRIGGER trg_kinesthetic_task_logs_updated_at BEFORE UPDATE ON kinesthetic_task_logs
   FOR EACH ROW EXECUTE FUNCTION update_updated_at();
 
+-- ============================================================
 -- 9. ORAL PERFORMANCES
+-- ============================================================
 CREATE TABLE IF NOT EXISTS oral_performances (
   performance_id UUID PRIMARY KEY DEFAULT uuid_generate_v4(),
   turn_id UUID,
@@ -235,7 +253,9 @@ DROP TRIGGER IF EXISTS trg_oral_performances_updated_at ON oral_performances;
 CREATE TRIGGER trg_oral_performances_updated_at BEFORE UPDATE ON oral_performances
   FOR EACH ROW EXECUTE FUNCTION update_updated_at();
 
+-- ============================================================
 -- 10. COGNITIVE LOAD LOGS
+-- ============================================================
 CREATE TABLE IF NOT EXISTS cognitive_load_logs (
   log_id UUID PRIMARY KEY DEFAULT uuid_generate_v4(),
   session_id UUID NOT NULL,
@@ -255,7 +275,9 @@ DROP TRIGGER IF EXISTS trg_cognitive_load_logs_updated_at ON cognitive_load_logs
 CREATE TRIGGER trg_cognitive_load_logs_updated_at BEFORE UPDATE ON cognitive_load_logs
   FOR EACH ROW EXECUTE FUNCTION update_updated_at();
 
+-- ============================================================
 -- 11. PROGRESSION LOGS
+-- ============================================================
 CREATE TABLE IF NOT EXISTS progression_logs (
   log_id UUID PRIMARY KEY DEFAULT uuid_generate_v4(),
   session_id UUID NOT NULL,
@@ -272,7 +294,9 @@ DROP TRIGGER IF EXISTS trg_progression_logs_updated_at ON progression_logs;
 CREATE TRIGGER trg_progression_logs_updated_at BEFORE UPDATE ON progression_logs
   FOR EACH ROW EXECUTE FUNCTION update_updated_at();
 
+-- ============================================================
 -- 12. FEEDBACK LOGS
+-- ============================================================
 CREATE TABLE IF NOT EXISTS feedback_logs (
   log_id UUID PRIMARY KEY DEFAULT uuid_generate_v4(),
   turn_id UUID,
