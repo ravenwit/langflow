@@ -180,4 +180,39 @@ describe("apiClient", () => {
     expect(result.warning).toContain("⚠️ API Connection Failure");
     expect(result.warning).toContain("Network disconnect");
   });
+
+  it("calculateMasteryScore calls /api/mastery", async () => {
+    globalThis.fetch = vi.fn().mockResolvedValue({
+      ok: true,
+      json: async () => ({ mastery_score: 0.85 }),
+    });
+
+    const res = await apiClient.calculateMasteryScore({
+      exposure_count: 5,
+      correct_production_count: 4,
+      last_reviewed: new Date().toISOString(),
+      error_log: [],
+    });
+
+    expect(res.success).toBe(true);
+    expect(res.data?.mastery_score).toBe(0.85);
+  });
+
+  it("updateVocabularyMastery applies write-through cache", async () => {
+    const res = await apiClient.updateVocabularyMastery({
+      user_id: "user-123",
+      id: "vocab-1",
+      updates: { mastery_score: 0.8 },
+    });
+
+    expect(res.success).toBe(true);
+    expect(res.data).toBeDefined();
+  });
+
+  it("syncOfflineMastery returns sync report and handles empty queue gracefully", async () => {
+    const res = await apiClient.syncOfflineMastery("user-test-empty");
+    expect(res.success).toBe(true);
+    expect(res.data?.total_processed).toBe(0);
+    expect(res.data?.data_preserved).toBe(true);
+  });
 });

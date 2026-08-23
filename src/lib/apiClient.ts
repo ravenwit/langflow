@@ -9,6 +9,17 @@ import { OralRequest, OralResponse } from "@/app/api/oral/route";
 import { CognitiveLoadRequest, CognitiveLoadResponse } from "@/app/api/cognitive-load/route";
 import { FeedbackRequest, FeedbackResponse } from "@/lib/feedback/types";
 import { UIStateRequest, UIStateResponse } from "@/app/api/ui-state/route";
+import { VocabularyItem, GrammarConcept } from "@/lib/mastery/types";
+import {
+  writeThroughVocabularyUpdate,
+  writeThroughVocabularyInsert,
+  writeThroughGrammarUpdate,
+  syncPendingMasteryMutations,
+  getPendingMasteryMutations,
+  getOfflineQueueSize,
+  SyncReport,
+  WriteThroughResult,
+} from "@/lib/mastery/offlineCache";
 
 export interface ApiClientResult<T> {
   data?: T;
@@ -175,5 +186,129 @@ export const apiClient = {
     native_language?: string;
   }): Promise<ApiClientResult<{ profile: Record<string, unknown> }>> {
     return safeFetch<{ profile: Record<string, unknown> }>("/api/profile/onboarding", params);
+  },
+
+  async calculateMasteryScore(params: {
+    exposure_count: number;
+    correct_production_count: number;
+    last_reviewed?: string | null;
+    error_log: any[];
+  }): Promise<ApiClientResult<{ mastery_score: number }>> {
+    return safeFetch<{ mastery_score: number }>("/api/mastery", params);
+  },
+
+  async updateVocabularyMastery(params: {
+    user_id: string;
+    id: string;
+    updates: Partial<VocabularyItem>;
+  }): Promise<ApiClientResult<WriteThroughResult<void>>> {
+    try {
+      const res = await writeThroughVocabularyUpdate(params.user_id, params.id, params.updates);
+      return {
+        success: true,
+        data: res,
+        warning: res.warning,
+      };
+    } catch (err: unknown) {
+      const errorMsg = err instanceof Error ? err.message : String(err);
+      return {
+        success: false,
+        warning: `Write-through vocabulary update failure: ${errorMsg}`,
+      };
+    }
+  },
+
+  async insertVocabularyItem(params: {
+    user_id: string;
+    item: Omit<VocabularyItem, "id" | "created_at" | "updated_at">;
+  }): Promise<ApiClientResult<WriteThroughResult<VocabularyItem>>> {
+    try {
+      const res = await writeThroughVocabularyInsert(params.user_id, params.item);
+      return {
+        success: true,
+        data: res,
+        warning: res.warning,
+      };
+    } catch (err: unknown) {
+      const errorMsg = err instanceof Error ? err.message : String(err);
+      return {
+        success: false,
+        warning: `Write-through vocabulary insert failure: ${errorMsg}`,
+      };
+    }
+  },
+
+  async updateGrammarMastery(params: {
+    user_id: string;
+    concept_id: string;
+    updates: Partial<GrammarConcept>;
+  }): Promise<ApiClientResult<WriteThroughResult<void>>> {
+    try {
+      const res = await writeThroughGrammarUpdate(params.user_id, params.concept_id, params.updates);
+      return {
+        success: true,
+        data: res,
+        warning: res.warning,
+      };
+    } catch (err: unknown) {
+      const errorMsg = err instanceof Error ? err.message : String(err);
+      return {
+        success: false,
+        warning: `Write-through grammar update failure: ${errorMsg}`,
+      };
+    }
+  },
+
+  async syncOfflineMastery(userId?: string): Promise<ApiClientResult<SyncReport>> {
+    try {
+      const mutations = await getPendingMasteryMutations(userId);
+      if (!mutations.length) {
+        return {
+          success: true,
+          data: {
+            total_processed: 0,
+            synced_count: 0,
+            failed_count: 0,
+            remaining_pending: 0,
+            errors: [],
+            timestamp: new Date().toISOString(),
+            data_preserved: true,
+          },
+        };
+      }
+
+      // First attempt server sync endpoint
+      const serverRes = await safeFetch<SyncReport>("/api/mastery/sync", {
+        mutations,
+        user_id: userId,
+      });
+
+      if (serverRes.success && serverRes.data) {
+        // Direct local sync cleanup
+        const directReport = await syncPendingMasteryMutations({ userId });
+        return { success: true, data: directReport };
+      }
+
+      // Fall back to direct client-side sync
+      const report = await syncPendingMasteryMutations({ userId });
+      return { success: true, data: report };
+    } catch (err: unknown) {
+      const errorMsg = err instanceof Error ? err.message : String(err);
+      return {
+        success: false,
+        warning: `Offline queue sync failed: ${errorMsg}`,
+      };
+    }
+  },
+
+  async getOfflineQueueStatus(userId?: string): Promise<ApiClientResult<{ count: number; pending: any[] }>> {
+    try {
+      const pending = await getPendingMasteryMutations(userId);
+      const count = await getOfflineQueueSize(userId);
+      return { success: true, data: { count, pending } };
+    } catch (err: unknown) {
+      const errorMsg = err instanceof Error ? err.message : String(err);
+      return { success: false, warning: errorMsg };
+    }
   },
 };

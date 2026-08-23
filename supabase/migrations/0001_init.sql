@@ -17,6 +17,7 @@ CREATE TYPE word_class AS ENUM (
 -- ============================================================
 CREATE TABLE vocabulary_items (
   id UUID PRIMARY KEY DEFAULT uuid_generate_v4(),
+  user_id UUID,
   lemma_de TEXT NOT NULL,
   translations_l1 JSONB NOT NULL DEFAULT '[]'::jsonb,
   word_class word_class NOT NULL,
@@ -33,6 +34,7 @@ CREATE TABLE vocabulary_items (
   updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
 );
 
+CREATE INDEX idx_vocab_user_id ON vocabulary_items(user_id);
 CREATE INDEX idx_vocab_cefr ON vocabulary_items(cefr_level);
 CREATE INDEX idx_vocab_mastery ON vocabulary_items(mastery_score);
 CREATE INDEX idx_vocab_next_review ON vocabulary_items(next_review_due);

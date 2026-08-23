@@ -3,12 +3,13 @@ import { VocabularyItem, GrammarConcept, UserProfile, SessionState, CefrLevel } 
 
 const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL || "https://placeholder.supabase.co";
 const supabaseAnonKey = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY || "placeholder-key";
-const supabase = createClient(supabaseUrl, supabaseAnonKey);
+export const supabase = createClient(supabaseUrl, supabaseAnonKey);
 
 export async function getVocabularyItems(userId: string): Promise<VocabularyItem[]> {
   const { data, error } = await supabase
     .from("vocabulary_items")
     .select("*")
+    .eq("user_id", userId)
     .order("created_at", { ascending: true });
 
   if (error) {

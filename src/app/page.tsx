@@ -1,9 +1,10 @@
 "use client";
 
-import React, { useState } from "react";
+import React, { useState, useEffect } from "react";
 import { AppUIState, UIEventType } from "@/lib/uiStateMachine/types";
 import { transition } from "@/lib/uiStateMachine/machine";
 import { apiClient } from "@/lib/apiClient";
+import { setupAutoSyncOnOnline } from "@/lib/mastery/offlineCache";
 
 import { VaktHeader } from "./components/VaktHeader";
 import { OnboardingState } from "./components/OnboardingState";
@@ -216,6 +217,22 @@ export default function Home() {
     dispatchEvent("ONBOARDING_COMPLETE");
   };
 
+  // Auto-sync offline mastery queue upon network reconnection or session mount (Section 17)
+  useEffect(() => {
+    const unregister = setupAutoSyncOnOnline(userProfile.user_id, (report) => {
+      if (report.synced_count > 0) {
+        console.info(`Auto-synced ${report.synced_count} pending mastery mutations to Supabase.`);
+      }
+    });
+
+    // Attempt draining offline queue on session init
+    apiClient.syncOfflineMastery(userProfile.user_id).catch(() => {});
+
+    return () => {
+      unregister();
+    };
+  }, [userProfile.user_id]);
+
   // Oral Output Processing Handler — API oral processing & feedback builder with LLM support
   const handleOralSubmission = async (transcript: string, latencyMs: number = 2500) => {
     const oralRes = await apiClient.processOral({
@@ -229,6 +246,34 @@ export default function Home() {
 
     if (!oralRes.success && oralRes.warning) {
       setApiWarning(oralRes.warning);
+    }
+
+    // Write-through mastery updates for vocabulary & grammar concepts
+    if (oralRes.data?.mastery_updates) {
+      const vocabUpdates = oralRes.data.mastery_updates.vocabulary || [];
+      const grammarUpdates = oralRes.data.mastery_updates.grammar || [];
+
+      for (const v of vocabUpdates) {
+        await apiClient.updateVocabularyMastery({
+          user_id: userProfile.user_id,
+          id: `vocab_${v.word_de.toLowerCase()}`,
+          updates: {
+            exposure_count: v.exposure_increment,
+            correct_production_count: v.correct_production_increment,
+            last_reviewed: new Date().toISOString(),
+          },
+        });
+      }
+
+      for (const g of grammarUpdates) {
+        await apiClient.updateGrammarMastery({
+          user_id: userProfile.user_id,
+          concept_id: g.concept_id,
+          updates: {
+            last_reviewed: new Date().toISOString(),
+          },
+        });
+      }
     }
 
     if (oralRes.data?.performance_record) {
@@ -508,7 +553,10 @@ export default function Home() {
             newItemsLearned: 2,
             grammarConceptsPracticed: scenario.target_grammar_concepts,
           }}
-          onExit={() => dispatchEvent("USER_EXITS")}
+          onExit={() => {
+            apiClient.syncOfflineMastery(userProfile.user_id).catch(() => {});
+            dispatchEvent("USER_EXITS");
+          }}
         />
       )}
 

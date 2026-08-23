@@ -36,6 +36,7 @@ export interface ErrorRecord {
 
 export interface VocabularyItem {
   id?: string;
+  user_id?: string;
   lemma_de: string;
   translations_l1: string[];
   word_class: WordClass;
