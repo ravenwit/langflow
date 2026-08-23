@@ -1,8 +1,9 @@
 import { NextResponse } from "next/server";
 import { DialogueTurn, ScaffoldingConfig } from "@/lib/scenario/types";
 import { runOralPreparation } from "@/lib/oral/preparation";
-import { processOralOutput, buildOralPerformanceRecord } from "@/lib/oral/processing";
+import { processOralOutput, processOralOutputAsync, buildOralPerformanceRecord } from "@/lib/oral/processing";
 import { updateMasteryScores } from "@/lib/oral/masteryUpdate";
+import { LLMConfig } from "@/lib/scenario/llmClient";
 
 export interface OralRequest {
   action: "PREPARE" | "PROCESS";
@@ -11,10 +12,12 @@ export interface OralRequest {
   month_phase: number;
   transcript?: string;
   response_latency_ms?: number;
+  llm_config?: LLMConfig;
 }
 
 export interface OralResponse {
   action: string;
+  is_llm_evaluated?: boolean;
   preparation?: {
     prep_time_seconds: number;
     show_phonetic_guide: boolean;
@@ -28,6 +31,7 @@ export interface OralResponse {
     pronunciation: { score: number; problem_phonemes: { ipa: string; description: string }[] };
     l1_insertions: string[];
     code_switches: { l1_segment: string; german_equivalent: string; context_sentence: string }[];
+    is_llm_evaluated?: boolean;
   };
   performance_record?: {
     response_latency_ms: number;
@@ -69,11 +73,14 @@ export async function POST(request: Request) {
         return NextResponse.json({ error: "transcript is required for PROCESS action" }, { status: 400 });
       }
 
-      const processingResult = processOralOutput(transcript, turn);
+      const llmConfig = body.llm_config || (process.env.GEMINI_API_KEY ? { provider: "gemini" as const, apiKey: process.env.GEMINI_API_KEY } : undefined);
+      const processingResult = await processOralOutputAsync(transcript, turn, llmConfig);
       const performanceRecord = buildOralPerformanceRecord(response_latency_ms, processingResult, "ORAL");
       const masteryUpdates = updateMasteryScores(turn, performanceRecord);
 
+      response.is_llm_evaluated = processingResult.is_llm_evaluated;
       response.processing = {
+        is_llm_evaluated: processingResult.is_llm_evaluated,
         lexical: {
           score: processingResult.lexical.score,
           matched_words: processingResult.lexical.matched_words,

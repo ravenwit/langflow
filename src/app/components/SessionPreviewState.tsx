@@ -5,16 +5,63 @@ import { Scenario } from "@/lib/scenario/types";
 
 interface SessionPreviewStateProps {
   scenario: Scenario;
+  fallbackUsed?: boolean;
   onConfirmReady: () => void;
 }
 
 export const SessionPreviewState: React.FC<SessionPreviewStateProps> = ({
   scenario,
+  fallbackUsed = true,
   onConfirmReady,
 }) => {
   return (
     <div className="glass-panel-elevated" style={{ padding: "2.5rem", maxWidth: "800px", margin: "0 auto" }}>
       
+      {/* Fallback / Live AI Mode Banner */}
+      {fallbackUsed ? (
+        <div style={{
+          background: "rgba(245, 158, 11, 0.12)",
+          border: "1px solid var(--accent-amber)",
+          borderRadius: "12px",
+          padding: "0.85rem 1.25rem",
+          marginBottom: "1.5rem",
+          display: "flex",
+          alignItems: "center",
+          gap: "0.75rem"
+        }}>
+          <span style={{ fontSize: "1.3rem" }}>⚠️</span>
+          <div>
+            <div style={{ fontWeight: "700", color: "#fbbf24", fontSize: "0.9rem" }}>
+              Default Fallback Scenario Active (Static CEFR Template)
+            </div>
+            <div style={{ fontSize: "0.8rem", color: "var(--text-muted)", marginTop: "0.2rem" }}>
+              Running in offline fallback mode without dynamic variations. Add a Gemini or DeepSeek API key in <strong>Settings</strong> to unlock infinite, real-time customized AI scenarios.
+            </div>
+          </div>
+        </div>
+      ) : (
+        <div style={{
+          background: "rgba(99, 102, 241, 0.15)",
+          border: "1px solid var(--accent-primary)",
+          borderRadius: "12px",
+          padding: "0.85rem 1.25rem",
+          marginBottom: "1.5rem",
+          display: "flex",
+          alignItems: "center",
+          gap: "0.75rem"
+        }}>
+          <span style={{ fontSize: "1.3rem" }}>⚡</span>
+          <div>
+            <div style={{ fontWeight: "700", color: "#a5b4fc", fontSize: "0.9rem" }}>
+              Dynamic AI Scenario Generated
+            </div>
+            <div style={{ fontSize: "0.8rem", color: "var(--text-muted)", marginTop: "0.2rem" }}>
+              Tailored dynamically to your domain interests, CEFR level, and spaced repetition review queue.
+            </div>
+          </div>
+        </div>
+      )}
+
       {/* Header Banner */}
       <div style={{ display: "flex", alignItems: "center", gap: "1rem", marginBottom: "1.5rem" }}>
         <div style={{

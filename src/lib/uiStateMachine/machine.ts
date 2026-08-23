@@ -71,9 +71,58 @@ const TRANSITIONS: Record<AppUIState, TransitionMap> = {
   SESSION_DEBRIEF: {
     USER_EXITS: "ONBOARDING", // App Home
   },
-  SETTINGS: {},
-  PROFILE_REVIEW: {},
+  SETTINGS: {
+    USER_EXITS: "SESSION_PREVIEW",
+    ONBOARDING_COMPLETE: "SESSION_PREVIEW",
+  },
+  PROFILE_REVIEW: {
+    USER_EXITS: "SESSION_PREVIEW",
+    ONBOARDING_COMPLETE: "SESSION_PREVIEW",
+  },
 };
+
+export interface TransitionContext {
+  nextSpeaker?: "AI_AGENT" | "USER";
+  modality?: "WORD_CARD" | "CLASSIFICATION" | "ORAL";
+  isSessionComplete?: boolean;
+}
+
+/**
+ * Context-aware transition router that dynamically branches based on
+ * turn speaker and interaction modality.
+ */
+export function transitionWithContext(
+  from: AppUIState,
+  event: UIEventType,
+  context?: TransitionContext
+): UIStateTransitionResult {
+  if (event === "LOAD_ESCALATION" && ACTIVE_SESSION_STATES.includes(from)) {
+    return { from, to: "RECOVERY_BREAK", event, valid: true };
+  }
+
+  if (from === "COMPREHENSION_GATE" && event === "USER_SELECTS_YES") {
+    if (context?.nextSpeaker === "USER") {
+      if (context.modality === "WORD_CARD") return { from, to: "KINESTHETIC_WORDCARD", event, valid: true };
+      if (context.modality === "CLASSIFICATION") return { from, to: "KINESTHETIC_CLASSIFICATION", event, valid: true };
+      return { from, to: "ORAL_PREPARATION", event, valid: true };
+    }
+    return { from, to: "DELIVERY_AUDITORY_VISUAL", event, valid: true };
+  }
+
+  if (from === "FEEDBACK_DISPLAY" && event === "USER_DISMISSES") {
+    if (context?.isSessionComplete) {
+      return { from, to: "SESSION_DEBRIEF", event, valid: true };
+    }
+    if (context?.nextSpeaker === "USER") {
+      if (context.modality === "WORD_CARD") return { from, to: "KINESTHETIC_WORDCARD", event, valid: true };
+      if (context.modality === "CLASSIFICATION") return { from, to: "KINESTHETIC_CLASSIFICATION", event, valid: true };
+      return { from, to: "ORAL_PREPARATION", event, valid: true };
+    }
+    return { from, to: "DELIVERY_AUDITORY_VISUAL", event, valid: true };
+  }
+
+  return transition(from, event);
+}
 
 /**
  * Returns the default/initial app state.

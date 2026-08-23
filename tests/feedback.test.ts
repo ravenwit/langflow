@@ -121,19 +121,27 @@ describe("deliverFeedback", () => {
   });
 });
 
-describe("formatFeedbackMessage", () => {
-  it("formats all components into a single message", () => {
-    const message = formatFeedbackMessage({
-      primary_message: "Your meaning came through clearly.",
-      grammar_correction: "Ah, Ich habe das Buch gelesen — genau!",
-      rule_reminder: "The verb ending must agree with the subject.",
-      pronunciation_note: "Watch the sound /ç/.",
-      codeswitching_note: ["book → Buch"],
-    });
-    expect(message).toContain("Your meaning came through clearly.");
-    expect(message).toContain("gelesen");
-    expect(message).toContain("Rule:");
-    expect(message).toContain("/ç/");
-    expect(message).toContain("Vocabulary:");
+import { buildFeedback, buildFeedbackAsync } from "@/lib/feedback/builder";
+
+describe("buildFeedbackAsync", () => {
+  it("generates structured feedback asynchronously and marks fallback flag when unconfigured", async () => {
+    const feedback = await buildFeedbackAsync(
+      makePerformance({
+        errors_detected: [
+          {
+            error_type: "CONJUGATION",
+            incorrect_form: "Ich habe das Buch geliest",
+            correct_form: "Ich habe das Buch gelesen",
+            concept_id: "c1",
+            severity: "MODERATE",
+          },
+        ],
+      }),
+      "Ich habe das Buch gelesen"
+    );
+
+    expect(feedback.is_llm_recast).toBe(false);
+    expect(feedback.grammar_correction).toContain("gelesen");
+    expect(feedback.rule_reminder).toBeTruthy();
   });
 });

@@ -24,6 +24,8 @@ import { ProfileReviewState } from "./components/ProfileReviewState";
 
 import { Scenario } from "@/lib/scenario/types";
 import { FeedbackPackage } from "@/lib/feedback/types";
+import { UserProfile } from "@/lib/mastery/types";
+import { LLMConfig } from "@/lib/scenario/llmClient";
 
 export default function Home() {
   const [currentState, setCurrentState] = useState<AppUIState>("ONBOARDING");
@@ -31,6 +33,37 @@ export default function Home() {
   const [monthPhase, setMonthPhase] = useState<number>(1);
   const [oralComfort, setOralComfort] = useState<number>(0.4);
   const [apiWarning, setApiWarning] = useState<string | null>(null);
+  const [fallbackUsed, setFallbackUsed] = useState<boolean>(true);
+  const [ttsSpeed, setTtsSpeed] = useState<number>(0.85);
+
+  const [llmConfig, setLlmConfig] = useState<LLMConfig>({
+    provider: "gemini",
+    apiKey: "",
+  });
+
+  const [userProfile, setUserProfile] = useState<UserProfile>({
+    user_id: "user-demo-01",
+    current_month_phase: 1,
+    native_language: "en",
+    code_switch_frequency: 0.2,
+    total_sessions: 0,
+    total_minutes: 0,
+    session_log: [],
+    created_at: new Date().toISOString(),
+    interest_domains: [
+      { domain_label: "computational physics", domain_weight: 0.85, sub_topics: ["phase space", "simulation"], vocabulary_anchors: ["Modell", "Simulation"] },
+      { domain_label: "academic collaboration", domain_weight: 0.65, sub_topics: ["lab research", "publications"], vocabulary_anchors: ["Ergebnis", "prüfen"] },
+    ],
+    daily_contexts: [{ label: "academic collaboration" }],
+    cognitive_profile: {
+      average_processing_lag_ms: 2200,
+      oral_production_comfort: 0.45,
+      anxiety_signals_detected: 0,
+      working_memory_load_tolerance: "MEDIUM",
+      preferred_input_modality: "BALANCED",
+      current_month_phase: 1,
+    },
+  });
 
   const [scaffolding, setScaffolding] = useState({
     show_l1_translation: true,
@@ -123,6 +156,12 @@ export default function Home() {
     const rawDomain = data?.rawInterests || data?.interestDomain || "computational_physics";
     const rawContext = data?.dailyContexts?.[0] || data?.dailyContext || "academic_collaboration";
 
+    setUserProfile((prev) => ({
+      ...prev,
+      interest_domains: [{ domain_label: rawDomain, domain_weight: 1.0, sub_topics: [], vocabulary_anchors: [] }],
+      daily_contexts: [{ label: rawContext }],
+    }));
+
     // 1. Save Profile (Halt and display warning if DB operation fails)
     const res = await apiClient.saveOnboardingProfile({
       user_id: data?.userId || "user-demo-01",
@@ -138,7 +177,7 @@ export default function Home() {
       return;
     }
 
-    // 2. Dynamically Generate Scenario via LLM (Halt and display warning if generation fails)
+    // 2. Dynamically Generate Scenario via LLM (or recover via CEFR fallback template)
     const scenarioRes = await apiClient.generateScenario({
       interest_domains: [{ domain_label: rawDomain, domain_weight: 1.0, sub_topics: [] }],
       daily_contexts: [{ label: rawContext }],
@@ -147,8 +186,8 @@ export default function Home() {
       cognitive_load_index: 0.35,
       month_phase: 1,
       new_items_introduced_this_session: 0,
-      llm_provider: "gemini",
-      llm_api_key: "",
+      llm_provider: llmConfig.provider,
+      llm_api_key: llmConfig.apiKey,
     });
 
     if (!scenarioRes.success) {
@@ -158,6 +197,7 @@ export default function Home() {
 
     if (scenarioRes.data?.scenario) {
       setScenario(scenarioRes.data.scenario);
+      setFallbackUsed(Boolean(scenarioRes.data.fallback_used ?? (!llmConfig.apiKey)));
       setCurrentTurnIndex(0);
     }
 
@@ -176,7 +216,7 @@ export default function Home() {
     dispatchEvent("ONBOARDING_COMPLETE");
   };
 
-  // Oral Output Processing Handler — API oral processing & feedback builder
+  // Oral Output Processing Handler — API oral processing & feedback builder with LLM support
   const handleOralSubmission = async (transcript: string, latencyMs: number = 2500) => {
     const oralRes = await apiClient.processOral({
       turn: activeTurn,
@@ -184,6 +224,7 @@ export default function Home() {
       month_phase: monthPhase,
       transcript,
       response_latency_ms: latencyMs,
+      llm_config: llmConfig.apiKey ? llmConfig : undefined,
     });
 
     if (!oralRes.success && oralRes.warning) {
@@ -195,6 +236,7 @@ export default function Home() {
         action: "BUILD",
         performance: oralRes.data.performance_record as any,
         turn_text_de: activeTurn.text_de,
+        llm_config: llmConfig.apiKey ? llmConfig : undefined,
       });
 
       if (!fbRes.success && fbRes.warning) {
@@ -355,6 +397,7 @@ export default function Home() {
       {currentState === "SESSION_PREVIEW" && (
         <SessionPreviewState
           scenario={scenario}
+          fallbackUsed={fallbackUsed}
           onConfirmReady={() => dispatchEvent("USER_CONFIRMS_READY")}
         />
       )}
@@ -363,6 +406,7 @@ export default function Home() {
         <DeliveryState
           turn={activeTurn}
           scaffolding={scaffolding}
+          playbackSpeed={ttsSpeed}
           onAudioComplete={() => dispatchEvent("AUDIO_COMPLETE")}
         />
       )}
@@ -457,18 +501,32 @@ export default function Home() {
 
       {currentState === "SESSION_DEBRIEF" && (
         <SessionDebriefState
+          summary={{
+            totalTurns: scenario.dialogue_turns.length,
+            meanLatencyMs: userProfile.cognitive_profile.average_processing_lag_ms || 2200,
+            wordsReviewed: scenario.target_vocabulary.length,
+            newItemsLearned: 2,
+            grammarConceptsPracticed: scenario.target_grammar_concepts,
+          }}
           onExit={() => dispatchEvent("USER_EXITS")}
         />
       )}
 
       {currentState === "SETTINGS" && (
         <SettingsState
+          scaffolding={scaffolding}
+          ttsSpeed={ttsSpeed}
+          llmConfig={llmConfig}
+          onUpdateScaffolding={(newScaff) => setScaffolding((prev) => ({ ...prev, ...newScaff }))}
+          onUpdateTtsSpeed={(speed) => setTtsSpeed(speed)}
+          onUpdateLlmConfig={(config) => setLlmConfig(config)}
           onBack={() => setCurrentState("SESSION_PREVIEW")}
         />
       )}
 
       {currentState === "PROFILE_REVIEW" && (
         <ProfileReviewState
+          profile={userProfile}
           onBack={() => setCurrentState("SESSION_PREVIEW")}
         />
       )}

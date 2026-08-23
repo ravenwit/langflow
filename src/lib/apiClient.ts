@@ -1,4 +1,5 @@
 import { Scenario, ScaffoldingConfig, DialogueTurn } from "@/lib/scenario/types";
+import { LLMConfig } from "@/lib/scenario/llmClient";
 import { SessionState } from "@/lib/orchestrator/types";
 import { OrchestratorRequest, OrchestratorResponse } from "@/app/api/orchestrator/route";
 import { GenerateScenarioRequest } from "@/app/api/scenario/route";
@@ -139,6 +140,7 @@ export const apiClient = {
     month_phase: number;
     transcript: string;
     response_latency_ms?: number;
+    llm_config?: LLMConfig;
   }): Promise<ApiClientResult<OralResponse>> {
     const payload: OralRequest = {
       action: "PROCESS",
@@ -147,6 +149,7 @@ export const apiClient = {
       month_phase: params.month_phase,
       transcript: params.transcript,
       response_latency_ms: params.response_latency_ms,
+      llm_config: params.llm_config,
     };
     return safeFetch<OralResponse>("/api/oral", payload);
   },
@@ -155,7 +158,7 @@ export const apiClient = {
     return safeFetch<CognitiveLoadResponse>("/api/cognitive-load", params);
   },
 
-  async buildFeedback(params: FeedbackRequest): Promise<ApiClientResult<FeedbackResponse>> {
+  async buildFeedback(params: FeedbackRequest & { llm_config?: LLMConfig }): Promise<ApiClientResult<FeedbackResponse>> {
     return safeFetch<FeedbackResponse>("/api/feedback", params);
   },
 

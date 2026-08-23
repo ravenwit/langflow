@@ -1,6 +1,6 @@
 import { describe, it, expect } from "vitest";
 import { buildOralPreparationPlan, runOralPreparation } from "@/lib/oral/preparation";
-import { detectCodeSwitches, resolveCodeSwitch, evaluateLexicalMatch, evaluateGrammar, evaluatePronunciation, processOralOutput, buildOralPerformanceRecord } from "@/lib/oral/processing";
+import { detectCodeSwitches, resolveCodeSwitch, evaluateLexicalMatch, evaluateGrammar, evaluatePronunciation, processOralOutput, processOralOutputAsync, buildOralPerformanceRecord } from "@/lib/oral/processing";
 import { updateVocabularyMastery, updateGrammarMastery, updateMasteryScores } from "@/lib/oral/masteryUpdate";
 import { DialogueTurn, ScaffoldingConfig } from "@/lib/scenario/types";
 
@@ -407,5 +407,27 @@ describe("updateMasteryScores", () => {
     const result = updateMasteryScores(turn, performance);
     expect(result.vocabulary).toHaveLength(2);
     expect(result.grammar).toHaveLength(2);
+  });
+});
+
+describe("processOralOutputAsync and LLM grammar detection", () => {
+  const turn: DialogueTurn = {
+    speaker: "USER",
+    text_de: "Ich habe ein Buch gelesen",
+    text_l1: "I read a book",
+  };
+
+  it("evaluates oral transcript asynchronously and flags fallback status when unconfigured", async () => {
+    const result = await processOralOutputAsync("Ich habe ein Buch gelesen", turn);
+    expect(result.is_llm_evaluated).toBe(false);
+    expect(result.lexical.score).toBe(1);
+    expect(result.grammar_errors).toEqual([]);
+  });
+
+  it("handles word order error in fallback mode gracefully", async () => {
+    const result = await processOralOutputAsync("Ich ein Buch gelesen habe", turn);
+    expect(result.is_llm_evaluated).toBe(false);
+    expect(result.grammar_errors.length).toBeGreaterThan(0);
+    expect(result.grammar_errors[0].error_type).toBe("WORD_ORDER");
   });
 });

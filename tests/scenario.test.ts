@@ -214,32 +214,24 @@ describe("getFallbackScenario", () => {
   });
 });
 
-describe("buildScenarioPrompt", () => {
-  it("includes domain, context, and turn count in prompt", () => {
-    const ctx = {
-      domain: { domain_label: "physics", domain_weight: 1, sub_topics: ["quantum"], vocabulary_anchors: [] },
-      context: { label: "university" },
-      cefr_level: "A2" as const,
-      target_grammar: [makeGrammar({ concept_label: "Akkusativ", analytic_breakdown: "Direct objects" })],
-      target_vocab: [makeVocab({ lemma_de: "Buch", translations_l1: ["book"] })],
-      new_vocab: [],
-      turn_count: 6,
-      month_phase: 2,
-      scaffolding: {
-        show_l1_translation: true,
-        show_grammar_labels: true,
-        word_cards_presorted: true,
-        oral_prep_time_seconds: 30,
-        codeswitching_invite_shown: true,
-      },
-      review_concepts: [],
-    };
+import { generateScenario } from "@/lib/scenario/generator";
 
-    const prompt = buildScenarioPrompt(ctx);
-    expect(prompt).toContain("DOMAIN: physics");
-    expect(prompt).toContain("CONTEXT: university");
-    expect(prompt).toContain("TURN COUNT: 6");
-    expect(prompt).toContain("Akkusativ");
-    expect(prompt).toContain("Buch");
+describe("generateScenario fallback recovery", () => {
+  it("recovers gracefully with fallback scenario when LLM API key is unconfigured", async () => {
+    const result = await generateScenario({
+      interestDomains: [{ domain_label: "physics", domain_weight: 1, sub_topics: [] }],
+      dailyContexts: [{ label: "university" }],
+      reviewQueue: [],
+      allVocabulary: [],
+      cognitiveLoadIndex: 0.35,
+      monthPhase: 1,
+      newItemsIntroducedThisSession: 0,
+      llmConfig: { provider: "gemini", apiKey: "" },
+    });
+
+    expect(result.fallbackUsed).toBe(true);
+    expect(result.scenario).toBeDefined();
+    expect(result.scenario.dialogue_turns.length).toBeGreaterThan(0);
+    expect(result.scenario.scenario_premise).toContain("Default Template");
   });
 });

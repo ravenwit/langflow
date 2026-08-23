@@ -35,6 +35,15 @@ export async function generateScenario(params: GenerateScenarioParams): Promise<
     params.lastUsedContext
   );
 
+  // If no API key is provided, immediately use fallback template with explicit flag
+  if (!params.llmConfig?.apiKey) {
+    console.warn("No LLM API key configured; using default CEFR fallback scenario template.");
+    const fallback = getFallbackScenario(context.domain.domain_label, context.context.label, context.cefr_level);
+    const scenario = ensureScenarioDefaults(fallback as unknown as Record<string, unknown>);
+    scenario.scenario_premise = `${scenario.scenario_premise} [Default Template — LLM Unconfigured]`;
+    return { scenario, fallbackUsed: true };
+  }
+
   const prompt = buildScenarioPrompt(context);
   const llmClient = new LLMClient(params.llmConfig);
 
@@ -54,27 +63,27 @@ export async function generateScenario(params: GenerateScenarioParams): Promise<
       attempts++;
       lastError = error;
       console.error(`LLM attempt ${attempts} failed:`, error);
-      if (attempts >= maxAttempts) {
-        const snippet = rawOutput ? ` (Raw response: "${rawOutput.slice(0, 150)}...")` : "";
-        throw new Error(`LLM scenario generation failed after ${maxAttempts} attempts: ${lastError?.message || String(lastError)}${snippet}`);
-      }
     }
   }
 
-  if (!parsed || typeof parsed !== "object") {
-    throw new Error("LLM returned empty or non-JSON output for scenario generation.");
+  // If LLM returned valid JSON and passes validation
+  if (parsed && typeof parsed === "object") {
+    const validation = validateScenario(parsed);
+    if (validation.valid) {
+      const scenario = ensureScenarioDefaults(parsed as Record<string, unknown>);
+      await enrichWithTTS(scenario, params.monthPhase);
+      return { scenario, fallbackUsed: false };
+    } else {
+      console.warn("Scenario validation failed, recovering with fallback template:", validation.errors);
+    }
   }
 
-  const validation = validateScenario(parsed);
-  if (!validation.valid) {
-    console.error("Scenario validation failed:", validation.errors);
-    throw new Error(`Scenario JSON validation failed: ${validation.errors.join("; ")}`);
-  }
-
-  const scenario = ensureScenarioDefaults(parsed as Record<string, unknown>);
-  await enrichWithTTS(scenario, params.monthPhase);
-
-  return { scenario, fallbackUsed: false };
+  // Graceful recovery with fallback scenario
+  console.warn("LLM scenario generation failed; recovering with default CEFR fallback scenario template.");
+  const fallback = getFallbackScenario(context.domain.domain_label, context.context.label, context.cefr_level);
+  const scenario = ensureScenarioDefaults(fallback as unknown as Record<string, unknown>);
+  scenario.scenario_premise = `${scenario.scenario_premise} [Default Fallback — LLM Connection Failed]`;
+  return { scenario, fallbackUsed: true };
 }
 
 async function enrichWithTTS(scenario: Scenario, monthPhase: number): Promise<void> {

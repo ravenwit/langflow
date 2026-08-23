@@ -389,9 +389,43 @@ export function evaluatePronunciation(_audioInput: unknown, referenceText: strin
   };
 }
 
+import { buildGrammarErrorDetectionPrompt, parseGrammarErrorsResponse } from "@/lib/prompts/grammarErrorDetection";
+import { LLMClient, LLMConfig } from "@/lib/scenario/llmClient";
+
 /**
- * Full oral processing pipeline.
- * Orchestrates code-switch detection, lexical/grammar/pronunciation evaluation.
+ * Async LLM-backed grammar evaluation.
+ * Calls Gemini/DeepSeek using grammar_error_detection_v1 template when configured,
+ * and falls back to deterministic rule-based grammar evaluation with an explicit indicator.
+ */
+export async function evaluateGrammarWithLLM(
+  transcript: string,
+  targetTurn: DialogueTurn,
+  llmConfig?: LLMConfig
+): Promise<{ errors: GrammarError[]; isLlmGenerated: boolean }> {
+  if (llmConfig?.apiKey) {
+    try {
+      const concepts = (targetTurn.annotated_parts || []).map((p) => p.grammatical_role);
+      const prompt = buildGrammarErrorDetectionPrompt({
+        user_utterance: transcript,
+        target_sentence: targetTurn.text_de,
+        target_grammar_concept_labels: concepts,
+      });
+
+      const client = new LLMClient(llmConfig);
+      const rawOutput = await client.generateScenario(prompt);
+      const parsedErrors = parseGrammarErrorsResponse(rawOutput);
+
+      return { errors: parsedErrors, isLlmGenerated: true };
+    } catch (err) {
+      console.warn("LLM grammar detection failed, falling back to default rule-based check:", err);
+    }
+  }
+
+  return { errors: evaluateGrammar(transcript, targetTurn), isLlmGenerated: false };
+}
+
+/**
+ * Full oral processing pipeline (synchronous fallback).
  */
 export function processOralOutput(transcript: string, targetTurn: DialogueTurn): {
   lexical: LexicalEvaluation;
@@ -399,6 +433,7 @@ export function processOralOutput(transcript: string, targetTurn: DialogueTurn):
   pronunciation: PronunciationEvaluation;
   l1_insertions: string[];
   code_switches: CodeSwitchSegment[];
+  is_llm_evaluated?: boolean;
 } {
   const l1Insertions = detectCodeSwitches(transcript, targetTurn.text_de);
   const codeSwitches: CodeSwitchSegment[] = l1Insertions.map((l1) => ({
@@ -425,6 +460,55 @@ export function processOralOutput(transcript: string, targetTurn: DialogueTurn):
     pronunciation,
     l1_insertions: l1Insertions,
     code_switches: codeSwitches,
+    is_llm_evaluated: false,
+  };
+}
+
+/**
+ * Async oral processing pipeline with optional live LLM grammar detection.
+ */
+export async function processOralOutputAsync(
+  transcript: string,
+  targetTurn: DialogueTurn,
+  llmConfig?: LLMConfig
+): Promise<{
+  lexical: LexicalEvaluation;
+  grammar_errors: GrammarError[];
+  pronunciation: PronunciationEvaluation;
+  l1_insertions: string[];
+  code_switches: CodeSwitchSegment[];
+  is_llm_evaluated: boolean;
+}> {
+  const l1Insertions = detectCodeSwitches(transcript, targetTurn.text_de);
+  const codeSwitches: CodeSwitchSegment[] = l1Insertions.map((l1) => ({
+    l1_segment: l1,
+    german_equivalent: resolveCodeSwitch(l1, targetTurn.text_de),
+    context_sentence: targetTurn.text_de,
+  }));
+
+  let normalizedTranscript = transcript;
+  for (const cs of codeSwitches) {
+    if (!cs.l1_segment) continue;
+    const escaped = cs.l1_segment.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+    const regex = new RegExp(`\\b${escaped}\\b`, "gi");
+    normalizedTranscript = normalizedTranscript.replace(regex, cs.german_equivalent);
+  }
+
+  const lexical = evaluateLexicalMatch(normalizedTranscript, targetTurn.text_de);
+  const { errors: grammarErrors, isLlmGenerated } = await evaluateGrammarWithLLM(
+    normalizedTranscript,
+    targetTurn,
+    llmConfig
+  );
+  const pronunciation = evaluatePronunciation(null, targetTurn.text_de);
+
+  return {
+    lexical,
+    grammar_errors: grammarErrors,
+    pronunciation,
+    l1_insertions: l1Insertions,
+    code_switches: codeSwitches,
+    is_llm_evaluated: isLlmGenerated,
   };
 }
 

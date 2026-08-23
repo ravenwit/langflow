@@ -1,10 +1,11 @@
 import { NextResponse } from "next/server";
-import { buildFeedback, deliverFeedback } from "@/lib/feedback/builder";
+import { buildFeedback, buildFeedbackAsync, deliverFeedback } from "@/lib/feedback/builder";
 import { FeedbackRequest, FeedbackResponse } from "@/lib/feedback/types";
+import { LLMConfig } from "@/lib/scenario/llmClient";
 
 export async function POST(request: Request) {
   try {
-    const body = (await request.json()) as FeedbackRequest;
+    const body = (await request.json()) as FeedbackRequest & { llm_config?: LLMConfig };
 
     const { action, performance } = body;
 
@@ -13,7 +14,8 @@ export async function POST(request: Request) {
     }
 
     if (action === "BUILD" || action === "DELIVER") {
-      const feedback = buildFeedback(performance, body.turn_text_de);
+      const llmConfig = body.llm_config || (process.env.GEMINI_API_KEY ? { provider: "gemini" as const, apiKey: process.env.GEMINI_API_KEY } : undefined);
+      const feedback = await buildFeedbackAsync(performance, body.turn_text_de, llmConfig);
       const result = deliverFeedback(feedback);
 
       const response: FeedbackResponse = {

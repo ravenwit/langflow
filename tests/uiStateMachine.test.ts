@@ -110,9 +110,9 @@ describe("invalid transitions", () => {
     expect(() => transitionOrThrow("SETTINGS", "AUDIO_COMPLETE")).toThrow();
   });
 
-  it("SETTINGS and PROFILE_REVIEW have no outbound transitions", () => {
-    expect(canTransition("SETTINGS", "USER_EXITS")).toBe(false);
-    expect(canTransition("PROFILE_REVIEW", "USER_EXITS")).toBe(false);
+  it("rejects invalid session transitions from SETTINGS and PROFILE_REVIEW", () => {
+    expect(canTransition("SETTINGS", "AUDIO_COMPLETE")).toBe(false);
+    expect(canTransition("PROFILE_REVIEW", "AUDIO_COMPLETE")).toBe(false);
   });
 });
 
@@ -159,5 +159,40 @@ describe("full user session flow", () => {
     expect(transitionOrThrow("STT_INPUT", "SUBMISSION_COMPLETE")).toBe("FEEDBACK_DISPLAY");
     const abandoned: AppUIState = transitionOrThrow("ORAL_ACTIVE", "USER_ABANDONS");
     expect(abandoned).toBe("STT_INPUT");
+  });
+});
+
+import { transitionWithContext } from "@/lib/uiStateMachine/machine";
+
+describe("transitionWithContext", () => {
+  it("routes COMPREHENSION_GATE to KINESTHETIC_WORDCARD when next speaker is USER with WORD_CARD", () => {
+    const res = transitionWithContext("COMPREHENSION_GATE", "USER_SELECTS_YES", {
+      nextSpeaker: "USER",
+      modality: "WORD_CARD",
+    });
+    expect(res.valid).toBe(true);
+    expect(res.to).toBe("KINESTHETIC_WORDCARD");
+  });
+
+  it("routes COMPREHENSION_GATE to ORAL_PREPARATION when next speaker is USER with ORAL", () => {
+    const res = transitionWithContext("COMPREHENSION_GATE", "USER_SELECTS_YES", {
+      nextSpeaker: "USER",
+      modality: "ORAL",
+    });
+    expect(res.valid).toBe(true);
+    expect(res.to).toBe("ORAL_PREPARATION");
+  });
+
+  it("routes FEEDBACK_DISPLAY to SESSION_DEBRIEF when isSessionComplete is true", () => {
+    const res = transitionWithContext("FEEDBACK_DISPLAY", "USER_DISMISSES", {
+      isSessionComplete: true,
+    });
+    expect(res.valid).toBe(true);
+    expect(res.to).toBe("SESSION_DEBRIEF");
+  });
+
+  it("allows SETTINGS and PROFILE_REVIEW to exit to SESSION_PREVIEW", () => {
+    expect(transitionOrThrow("SETTINGS", "USER_EXITS")).toBe("SESSION_PREVIEW");
+    expect(transitionOrThrow("PROFILE_REVIEW", "USER_EXITS")).toBe("SESSION_PREVIEW");
   });
 });
