@@ -23,9 +23,21 @@ export const DeliveryState: React.FC<DeliveryStateProps> = ({
   const [isPlaying, setIsPlaying] = useState<boolean>(false);
   const words = turn.text_de.split(/\s+/);
 
-  const speakSentence = () => {
+  const audioElementRef = useRef<HTMLAudioElement | null>(null);
+
+  const stopAllAudio = () => {
+    if (audioElementRef.current) {
+      audioElementRef.current.pause();
+      audioElementRef.current.currentTime = 0;
+      audioElementRef.current = null;
+    }
+    if (typeof window !== "undefined" && "speechSynthesis" in window) {
+      window.speechSynthesis.cancel();
+    }
+  };
+
+  const playSpeechSynthesis = () => {
     if (typeof window === "undefined" || !("speechSynthesis" in window)) {
-      // Fallback timer if speech synth unavailable
       simulateWordHighlighting();
       return;
     }
@@ -34,8 +46,6 @@ export const DeliveryState: React.FC<DeliveryStateProps> = ({
     const utterance = new SpeechSynthesisUtterance(turn.text_de);
     utterance.lang = "de-DE";
     utterance.rate = playbackSpeed;
-
-    const approxWordDuration = (turn.text_de.length * 60) / (words.length * 150 * playbackSpeed);
 
     utterance.onstart = () => {
       setIsPlaying(true);
@@ -72,6 +82,51 @@ export const DeliveryState: React.FC<DeliveryStateProps> = ({
     window.speechSynthesis.speak(utterance);
   };
 
+  const speakSentence = () => {
+    stopAllAudio();
+
+    // Tier 1: Try playing pre-rendered audio file if available
+    if (turn.audio_file_ref && turn.audio_file_ref.trim().length > 0) {
+      try {
+        const audio = new Audio(turn.audio_file_ref);
+        audioElementRef.current = audio;
+        audio.playbackRate = playbackSpeed;
+
+        audio.onplay = () => {
+          setIsPlaying(true);
+          simulateWordHighlighting();
+        };
+
+        audio.onended = () => {
+          setIsPlaying(false);
+          setActiveWordIndex(-1);
+          setTimeout(() => onAudioComplete(), 500);
+        };
+
+        audio.onerror = () => {
+          console.warn("Audio file playback failed, falling back to speech synthesis");
+          audioElementRef.current = null;
+          playSpeechSynthesis();
+        };
+
+        const playPromise = audio.play();
+        if (playPromise !== undefined) {
+          playPromise.catch(() => {
+            audioElementRef.current = null;
+            playSpeechSynthesis();
+          });
+        }
+        return;
+      } catch (_) {
+        playSpeechSynthesis();
+        return;
+      }
+    }
+
+    // Tier 2: Web Speech Synthesis API
+    playSpeechSynthesis();
+  };
+
   const simulateWordHighlighting = () => {
     setIsPlaying(true);
     let idx = 0;
@@ -91,11 +146,25 @@ export const DeliveryState: React.FC<DeliveryStateProps> = ({
   useEffect(() => {
     speakSentence();
     return () => {
-      if (typeof window !== "undefined" && "speechSynthesis" in window) {
-        window.speechSynthesis.cancel();
-      }
+      stopAllAudio();
     };
   }, [turn.text_de]);
+
+  const getGrammarLabel = (word: string, index: number): string | undefined => {
+    if (!scaffolding.show_grammar_labels || !turn.word_card_set) return undefined;
+    const cleanWord = word.toLowerCase().replace(/[^a-zäöüß]/g, "");
+    if (!cleanWord) return undefined;
+
+    const cardAtIndex = turn.word_card_set[index];
+    if (cardAtIndex && cardAtIndex.word_de.toLowerCase().replace(/[^a-zäöüß]/g, "") === cleanWord) {
+      return cardAtIndex.grammatical_role;
+    }
+
+    const foundCard = turn.word_card_set.find(
+      (c) => c.word_de.toLowerCase().replace(/[^a-zäöüß]/g, "") === cleanWord
+    );
+    return foundCard?.grammatical_role;
+  };
 
   return (
     <div className="glass-panel-elevated" style={{ padding: "2.5rem", maxWidth: "850px", margin: "0 auto" }}>
@@ -158,7 +227,7 @@ export const DeliveryState: React.FC<DeliveryStateProps> = ({
                   transition: "all 0.15s ease"
                 }}
               >
-                {scaffolding.show_grammar_labels && turn.word_card_set?.[idx]?.grammatical_role && (
+                {scaffolding.show_grammar_labels && getGrammarLabel(word, idx) && (
                   <span style={{
                     display: "block",
                     fontSize: "0.65rem",
@@ -167,7 +236,7 @@ export const DeliveryState: React.FC<DeliveryStateProps> = ({
                     textTransform: "uppercase",
                     letterSpacing: "0.5px"
                   }}>
-                    {turn.word_card_set[idx].grammatical_role}
+                    {getGrammarLabel(word, idx)}
                   </span>
                 )}
                 {word}
