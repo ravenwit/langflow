@@ -13,7 +13,7 @@ export async function createUserProfile(profile: Omit<UserProfile, "created_at" 
     .single();
 
   if (error || !data) {
-    throw new Error(`Failed to create user profile: ${error?.message}`);
+    throw new Error(`Supabase user profile creation failed: ${error?.message || "No data returned from database"}`);
   }
   return data as UserProfile;
 }

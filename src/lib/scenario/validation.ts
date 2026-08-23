@@ -77,17 +77,43 @@ function validateDialogueTurn(turn: unknown, index: number): string[] {
 }
 
 export function ensureScenarioDefaults(data: Record<string, unknown>): Scenario {
+  const turnsRaw = Array.isArray(data.dialogue_turns) ? data.dialogue_turns : [];
+  const turns: DialogueTurn[] = turnsRaw.map((turn: any) => {
+    const speaker = turn.speaker === "USER" ? "USER" : "AI_AGENT";
+    const text_de = typeof turn.text_de === "string" ? turn.text_de : "";
+    const text_l1 = typeof turn.text_l1 === "string" ? turn.text_l1 : "";
+
+    let word_card_set = turn.word_card_set;
+    if ((!word_card_set || !Array.isArray(word_card_set) || word_card_set.length === 0) && text_de) {
+      const words = text_de.replace(/[.,!?]/g, "").split(/\s+/).filter(Boolean);
+      word_card_set = words.map((w: string, idx: number) => ({
+        word_de: w,
+        grammatical_role: idx === 0 ? "SUBJ" : idx === 1 ? "VERB" : "WORD",
+        correct_position: idx,
+      }));
+    }
+
+    return {
+      speaker,
+      text_de,
+      text_l1,
+      audio_file_ref: turn.audio_file_ref || null,
+      visual_cue_ref: turn.visual_cue_ref || null,
+      word_card_set: word_card_set || [],
+    };
+  });
+
   return {
-    scenario_id: (data.scenario_id as string) || "",
+    scenario_id: (data.scenario_id as string) || crypto.randomUUID(),
     generated_at: (data.generated_at as string) || new Date().toISOString(),
-    domain_tag: (data.domain_tag as string) || "",
-    context_tag: (data.context_tag as string) || "",
+    domain_tag: (data.domain_tag as string) || "general",
+    context_tag: (data.context_tag as string) || "general",
     difficulty_level: (data.difficulty_level as Scenario["difficulty_level"]) || "A1",
     target_grammar_concepts: (data.target_grammar_concepts as string[]) || [],
     target_vocabulary: (data.target_vocabulary as string[]) || [],
-    scenario_premise: (data.scenario_premise as string) || "",
-    scenario_premise_l1: (data.scenario_premise_l1 as string) || "",
-    dialogue_turns: (data.dialogue_turns as DialogueTurn[]) || [],
+    scenario_premise: (data.scenario_premise as string) || "Scenario dialogue",
+    scenario_premise_l1: (data.scenario_premise_l1 as string) || "Scenario dialogue",
+    dialogue_turns: turns,
     review_concepts_embedded: (data.review_concepts_embedded as string[]) || [],
   };
 }

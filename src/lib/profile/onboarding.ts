@@ -1,8 +1,12 @@
 import { InterestDomain, ContextTag, CognitiveProfile, UserProfile } from "@/lib/mastery/types";
 
+export type RawInterestItem =
+  | string
+  | { label?: string; domain_label?: string; sub_topics?: string[]; vocabulary_anchors?: string[] };
+
 export interface OnboardingInput {
   user_id: string;
-  raw_interests: Array<{ label: string; sub_topics: string[]; vocabulary_anchors: string[] }>;
+  raw_interests: RawInterestItem[] | string;
   daily_contexts: string[];
   calibration_latencies_ms: number[];
   microphone_consent: boolean;
@@ -16,16 +20,50 @@ export interface OnboardingResult {
 export function parseInterests(
   raw_interests: OnboardingInput["raw_interests"]
 ): InterestDomain[] {
-  if (raw_interests.length === 0) {
+  let items: RawInterestItem[] = [];
+
+  if (typeof raw_interests === "string") {
+    items = raw_interests
+      .split(";")
+      .map((s) => s.trim())
+      .filter(Boolean);
+  } else if (Array.isArray(raw_interests)) {
+    items = raw_interests;
+  }
+
+  if (items.length === 0) {
     return [];
   }
-  const weight = 1.0 / raw_interests.length;
-  return raw_interests.map((interest) => ({
-    domain_label: interest.label,
-    domain_weight: weight,
-    sub_topics: interest.sub_topics,
-    vocabulary_anchors: interest.vocabulary_anchors,
-  }));
+
+  const weight = 1.0 / items.length;
+
+  return items.map((item) => {
+    if (typeof item === "string") {
+      // Parse format like "computational physics:quantum,simulation" or plain "computational_physics"
+      const parts = item.split(":");
+      const label = parts[0].trim();
+      const subTopics = parts[1]
+        ? parts[1]
+            .split(",")
+            .map((s) => s.trim())
+            .filter(Boolean)
+        : [];
+      return {
+        domain_label: label,
+        domain_weight: weight,
+        sub_topics: subTopics,
+        vocabulary_anchors: [],
+      };
+    } else {
+      const label = item.label || item.domain_label || "general";
+      return {
+        domain_label: label,
+        domain_weight: weight,
+        sub_topics: item.sub_topics || [],
+        vocabulary_anchors: item.vocabulary_anchors || [],
+      };
+    }
+  });
 }
 
 export function parseContexts(selections: string[]): ContextTag[] {

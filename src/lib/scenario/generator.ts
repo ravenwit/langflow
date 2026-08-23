@@ -38,40 +38,37 @@ export async function generateScenario(params: GenerateScenarioParams): Promise<
   const prompt = buildScenarioPrompt(context);
   const llmClient = new LLMClient(params.llmConfig);
 
-  let rawOutput: string;
-  let parsed: unknown;
+  let rawOutput = "";
+  let parsed: unknown = null;
   let attempts = 0;
   const maxAttempts = 2;
+  let lastError: any = null;
 
   while (attempts < maxAttempts) {
     try {
       rawOutput = await llmClient.generateScenario(prompt);
-      parsed = JSON.parse(rawOutput);
+      const cleaned = LLMClient.cleanJsonContent(rawOutput);
+      parsed = JSON.parse(cleaned);
       break;
     } catch (error) {
       attempts++;
+      lastError = error;
       console.error(`LLM attempt ${attempts} failed:`, error);
       if (attempts >= maxAttempts) {
-        console.warn("Falling back to template scenario");
-        const fallback = getFallbackScenario(context.domain.domain_label, context.context.label, mapPhaseToCefr(params.monthPhase));
-        await enrichWithTTS(fallback, params.monthPhase);
-        return { scenario: fallback, fallbackUsed: true };
+        const snippet = rawOutput ? ` (Raw response: "${rawOutput.slice(0, 150)}...")` : "";
+        throw new Error(`LLM scenario generation failed after ${maxAttempts} attempts: ${lastError?.message || String(lastError)}${snippet}`);
       }
     }
   }
 
   if (!parsed || typeof parsed !== "object") {
-    const fallback = getFallbackScenario(context.domain.domain_label, context.context.label, mapPhaseToCefr(params.monthPhase));
-    await enrichWithTTS(fallback, params.monthPhase);
-    return { scenario: fallback, fallbackUsed: true };
+    throw new Error("LLM returned empty or non-JSON output for scenario generation.");
   }
 
   const validation = validateScenario(parsed);
   if (!validation.valid) {
     console.error("Scenario validation failed:", validation.errors);
-    const fallback = getFallbackScenario(context.domain.domain_label, context.context.label, mapPhaseToCefr(params.monthPhase));
-    await enrichWithTTS(fallback, params.monthPhase);
-    return { scenario: fallback, fallbackUsed: true };
+    throw new Error(`Scenario JSON validation failed: ${validation.errors.join("; ")}`);
   }
 
   const scenario = ensureScenarioDefaults(parsed as Record<string, unknown>);

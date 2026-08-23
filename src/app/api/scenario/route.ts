@@ -18,11 +18,13 @@ export interface GenerateScenarioRequest {
 export async function POST(request: Request) {
   try {
     const body = (await request.json()) as GenerateScenarioRequest;
-
     const { interest_domains, daily_contexts, review_queue, all_vocabulary, cognitive_load_index, month_phase, new_items_introduced_this_session, last_used_context, llm_provider, llm_api_key } = body;
 
-    if (!llm_api_key) {
-      return NextResponse.json({ error: "llm_api_key is required" }, { status: 400 });
+    const provider = llm_provider || (process.env.LLM_PROVIDER as "deepseek" | "gemini") || "gemini";
+    const apiKey = llm_api_key || (provider === "gemini" ? process.env.GEMINI_API_KEY : process.env.DEEPSEEK_API_KEY) || "";
+
+    if (!apiKey) {
+      return NextResponse.json({ error: "llm_api_key is required (set LLM_PROVIDER and GEMINI_API_KEY in .env.local)" }, { status: 400 });
     }
 
     const result = await generateScenario({
@@ -35,8 +37,8 @@ export async function POST(request: Request) {
       newItemsIntroducedThisSession: new_items_introduced_this_session,
       lastUsedContext: last_used_context,
       llmConfig: {
-        provider: llm_provider,
-        apiKey: llm_api_key,
+        provider,
+        apiKey,
       },
     });
 
@@ -44,8 +46,8 @@ export async function POST(request: Request) {
       scenario: result.scenario,
       fallback_used: result.fallbackUsed,
     });
-  } catch (error) {
+  } catch (error: any) {
     console.error("Scenario generation failed:", error);
-    return NextResponse.json({ error: "Scenario generation failed" }, { status: 500 });
+    return NextResponse.json({ error: error?.message || String(error) }, { status: 500 });
   }
 }

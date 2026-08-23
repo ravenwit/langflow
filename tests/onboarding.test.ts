@@ -16,6 +16,28 @@ describe("parseInterests", () => {
   it("returns empty array when no interests provided", () => {
     expect(parseInterests([])).toEqual([]);
   });
+
+  it("handles string array with domain and subtopic formatting", () => {
+    const raw = ["computational physics:quantum,simulation", "music:jazz"];
+    const result = parseInterests(raw);
+    expect(result).toHaveLength(2);
+    expect(result[0].domain_label).toBe("computational physics");
+    expect(result[0].sub_topics).toEqual(["quantum", "simulation"]);
+    expect(result[0].domain_weight).toBeCloseTo(0.5, 5);
+    expect(result[1].domain_label).toBe("music");
+    expect(result[1].sub_topics).toEqual(["jazz"]);
+    expect(result[1].domain_weight).toBeCloseTo(0.5, 5);
+  });
+
+  it("handles semicolon-separated interest string input", () => {
+    const raw = "computational physics:quantum,simulation; machine learning:dense autoencoders";
+    const result = parseInterests(raw);
+    expect(result).toHaveLength(2);
+    expect(result[0].domain_label).toBe("computational physics");
+    expect(result[0].sub_topics).toEqual(["quantum", "simulation"]);
+    expect(result[1].domain_label).toBe("machine learning");
+    expect(result[1].sub_topics).toEqual(["dense autoencoders"]);
+  });
 });
 
 describe("parseContexts", () => {

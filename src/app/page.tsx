@@ -3,6 +3,7 @@
 import React, { useState } from "react";
 import { AppUIState, UIEventType } from "@/lib/uiStateMachine/types";
 import { transition } from "@/lib/uiStateMachine/machine";
+import { apiClient } from "@/lib/apiClient";
 
 import { VaktHeader } from "./components/VaktHeader";
 import { OnboardingState } from "./components/OnboardingState";
@@ -29,6 +30,7 @@ export default function Home() {
   const [cognitiveLoadIndex, setCognitiveLoadIndex] = useState<number>(0.35);
   const [monthPhase, setMonthPhase] = useState<number>(1);
   const [oralComfort, setOralComfort] = useState<number>(0.4);
+  const [apiWarning, setApiWarning] = useState<string | null>(null);
 
   const [scaffolding, setScaffolding] = useState({
     show_l1_translation: true,
@@ -39,7 +41,7 @@ export default function Home() {
   });
 
   // Sample active scenario & turn
-  const [scenario] = useState<Scenario>({
+  const [scenario, setScenario] = useState<Scenario>({
     scenario_id: "demo-scenario-01",
     generated_at: new Date().toISOString(),
     domain_tag: "computational_physics",
@@ -89,6 +91,25 @@ export default function Home() {
     codeswitching_note: ["result ➔ Ergebnis"],
   });
 
+  const advanceTurnOrState = () => {
+    const nextIndex = currentTurnIndex + 1;
+    if (nextIndex < scenario.dialogue_turns.length) {
+      setCurrentTurnIndex(nextIndex);
+      const nextTurn = scenario.dialogue_turns[nextIndex];
+      if (nextTurn.speaker === "USER") {
+        if (nextTurn.word_card_set && nextTurn.word_card_set.length > 0) {
+          setCurrentState("KINESTHETIC_WORDCARD");
+        } else {
+          setCurrentState("ORAL_PREPARATION");
+        }
+      } else {
+        setCurrentState("DELIVERY_AUDITORY_VISUAL");
+      }
+    } else {
+      setCurrentState("SESSION_DEBRIEF");
+    }
+  };
+
   const dispatchEvent = (eventType: UIEventType, payload?: Record<string, unknown>) => {
     const result = transition(currentState, eventType);
     if (result.valid) {
@@ -98,15 +119,152 @@ export default function Home() {
     }
   };
 
-  // Trigger Cognitive Load Escalation simulate
-  const handleSimulateLoadEscalation = () => {
+  const handleOnboardingComplete = async (data: any) => {
+    const rawDomain = data?.rawInterests || data?.interestDomain || "computational_physics";
+    const rawContext = data?.dailyContexts?.[0] || data?.dailyContext || "academic_collaboration";
+
+    // 1. Save Profile (Halt and display warning if DB operation fails)
+    const res = await apiClient.saveOnboardingProfile({
+      user_id: data?.userId || "user-demo-01",
+      raw_interests: data?.rawInterests ? [data.rawInterests] : [rawDomain],
+      daily_contexts: data?.dailyContexts || [rawContext],
+      calibration_latencies_ms: data?.calibrationLatencies || [2500, 3000, 2200],
+      microphone_consent: data?.micConsent ?? true,
+      native_language: "en",
+    });
+
+    if (!res.success) {
+      setApiWarning(res.warning || "Failed to save onboarding profile to database.");
+      return;
+    }
+
+    // 2. Dynamically Generate Scenario via LLM (Halt and display warning if generation fails)
+    const scenarioRes = await apiClient.generateScenario({
+      interest_domains: [{ domain_label: rawDomain, domain_weight: 1.0, sub_topics: [] }],
+      daily_contexts: [{ label: rawContext }],
+      review_queue: [],
+      all_vocabulary: [],
+      cognitive_load_index: 0.35,
+      month_phase: 1,
+      new_items_introduced_this_session: 0,
+      llm_provider: "gemini",
+      llm_api_key: "",
+    });
+
+    if (!scenarioRes.success) {
+      setApiWarning(scenarioRes.warning || "Failed to generate dynamic scenario from LLM.");
+      return;
+    }
+
+    if (scenarioRes.data?.scenario) {
+      setScenario(scenarioRes.data.scenario);
+      setCurrentTurnIndex(0);
+    }
+
+    // 3. Initialize Orchestrator session
+    const initRes = await apiClient.orchestratorInit({
+      session_id: `session-${Date.now()}`,
+      user_id: data?.userId || "user-demo-01",
+      estimated_duration_minutes: 15,
+    });
+
+    if (!initRes.success) {
+      setApiWarning(initRes.warning || "Failed to initialize orchestrator session.");
+      return;
+    }
+
+    dispatchEvent("ONBOARDING_COMPLETE");
+  };
+
+  // Oral Output Processing Handler — API oral processing & feedback builder
+  const handleOralSubmission = async (transcript: string, latencyMs: number = 2500) => {
+    const oralRes = await apiClient.processOral({
+      turn: activeTurn,
+      scaffolding_config: scaffolding,
+      month_phase: monthPhase,
+      transcript,
+      response_latency_ms: latencyMs,
+    });
+
+    if (!oralRes.success && oralRes.warning) {
+      setApiWarning(oralRes.warning);
+    }
+
+    if (oralRes.data?.performance_record) {
+      const fbRes = await apiClient.buildFeedback({
+        action: "BUILD",
+        performance: oralRes.data.performance_record as any,
+        turn_text_de: activeTurn.text_de,
+      });
+
+      if (!fbRes.success && fbRes.warning) {
+        setApiWarning(fbRes.warning);
+      } else if (fbRes.data?.feedback) {
+        setFeedback(fbRes.data.feedback);
+      }
+    }
+  };
+
+  // Trigger Cognitive Load Escalation simulate with API call
+  const handleSimulateLoadEscalation = async () => {
     setCognitiveLoadIndex(0.85);
+
+    const loadRes = await apiClient.calculateCognitiveLoad({
+      input: {
+        recent_latencies_ms: [4500, 5000, 4800],
+        average_processing_lag_ms: 2500,
+        recent_errors_count: 3,
+        replay_count_last_5_turns: 2,
+        skipped_turns: 1,
+        current_code_switch_rate: 0.4,
+        phase_expected_switch_rate: 0.3,
+      },
+      current_scaffolding: scaffolding,
+    });
+
+    if (!loadRes.success && loadRes.warning) {
+      setApiWarning(loadRes.warning);
+    }
+
     dispatchEvent("LOAD_ESCALATION");
   };
 
   return (
     <main style={{ minHeight: "100vh", padding: "1.5rem", maxWidth: "1200px", margin: "0 auto" }}>
       
+      {/* API Warning Banner */}
+      {apiWarning && (
+        <div
+          style={{
+            background: "rgba(245, 158, 11, 0.15)",
+            border: "1px solid #f59e0b",
+            borderRadius: "8px",
+            padding: "0.75rem 1rem",
+            marginBottom: "1rem",
+            color: "#fbbf24",
+            fontSize: "0.85rem",
+            display: "flex",
+            alignItems: "center",
+            justifyContent: "space-between",
+          }}
+        >
+          <span>{apiWarning}</span>
+          <button
+            onClick={() => setApiWarning(null)}
+            style={{
+              background: "transparent",
+              border: "none",
+              color: "#fbbf24",
+              fontWeight: "bold",
+              cursor: "pointer",
+              marginLeft: "1rem",
+            }}
+          >
+            ✕
+          </button>
+        </div>
+      )}
+
       {/* VAKT Telemetry Header */}
       <VaktHeader
         currentState={currentState}
@@ -189,8 +347,7 @@ export default function Home() {
       {currentState === "ONBOARDING" && (
         <OnboardingState
           onComplete={(data) => {
-            console.log("Onboarding data:", data);
-            dispatchEvent("ONBOARDING_COMPLETE");
+            handleOnboardingComplete(data);
           }}
         />
       )}
@@ -214,7 +371,9 @@ export default function Home() {
         <ComprehensionGateState
           sentenceDe={activeTurn.text_de}
           sentenceL1={activeTurn.text_l1}
-          onYes={() => dispatchEvent("USER_SELECTS_YES")}
+          onYes={() => {
+            advanceTurnOrState();
+          }}
           onReplay={() => dispatchEvent("USER_SELECTS_REPLAY")}
           onExplain={() => dispatchEvent("USER_SELECTS_EXPLAIN")}
         />
@@ -223,13 +382,15 @@ export default function Home() {
       {currentState === "ANALYTIC_BREAKDOWN" && (
         <AnalyticBreakdownState
           turn={activeTurn}
-          onComplete={() => dispatchEvent("BREAKDOWN_COMPLETE")}
+          onComplete={() => {
+            advanceTurnOrState();
+          }}
         />
       )}
 
       {currentState === "KINESTHETIC_WORDCARD" && (
         <KinestheticWordcardState
-          turn={scenario.dialogue_turns[1] || activeTurn}
+          turn={activeTurn}
           presorted={scaffolding.word_cards_presorted}
           onTaskComplete={() => dispatchEvent("TASK_COMPLETE")}
           onTaskSkipped={() => dispatchEvent("TASK_SKIPPED")}
@@ -244,7 +405,7 @@ export default function Home() {
 
       {currentState === "ORAL_PREPARATION" && (
         <OralPrepState
-          turn={scenario.dialogue_turns[1] || activeTurn}
+          turn={activeTurn}
           prepTimeSeconds={scaffolding.oral_prep_time_seconds}
           showCodeswitchInvite={scaffolding.codeswitching_invite_shown}
           onCountdownComplete={() => dispatchEvent("COUNTDOWN_COMPLETE")}
@@ -255,9 +416,9 @@ export default function Home() {
 
       {currentState === "ORAL_ACTIVE" && (
         <OralActiveState
-          targetText={scenario.dialogue_turns[1]?.text_de || activeTurn.text_de}
+          targetText={activeTurn.text_de}
           onSpeechComplete={(transcript, latency) => {
-            console.log("Speech complete:", transcript, latency);
+            handleOralSubmission(transcript, latency);
             dispatchEvent("SPEECH_DETECTED_AND_ENDED");
           }}
           onTimeout={() => dispatchEvent("TIMEOUT_NO_SPEECH")}
@@ -267,9 +428,9 @@ export default function Home() {
 
       {currentState === "STT_INPUT" && (
         <SttInputState
-          targetText={scenario.dialogue_turns[1]?.text_de || activeTurn.text_de}
-          onSubmit={(text, l1s) => {
-            console.log("STT submit:", text, l1s);
+          targetText={activeTurn.text_de}
+          onSubmit={(text) => {
+            handleOralSubmission(text);
             dispatchEvent("SUBMISSION_COMPLETE");
           }}
         />
@@ -278,7 +439,9 @@ export default function Home() {
       {currentState === "FEEDBACK_DISPLAY" && (
         <FeedbackState
           feedback={feedback}
-          onDismiss={() => dispatchEvent("USER_DISMISSES")}
+          onDismiss={() => {
+            advanceTurnOrState();
+          }}
         />
       )}
 

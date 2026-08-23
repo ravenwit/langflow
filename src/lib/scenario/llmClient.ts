@@ -25,10 +25,22 @@ export class LLMClient {
   }
 
   async generateScenario(prompt: string): Promise<string> {
+    let raw: string;
     if (this.provider === "gemini") {
-      return this.callGemini(prompt);
+      raw = await this.callGemini(prompt);
+    } else {
+      raw = await this.callDeepSeek(prompt);
     }
-    return this.callDeepSeek(prompt);
+    return LLMClient.cleanJsonContent(raw);
+  }
+
+  public static cleanJsonContent(raw: string): string {
+    if (!raw) return "";
+    let cleaned = raw.trim();
+    if (cleaned.startsWith("```")) {
+      cleaned = cleaned.replace(/^```(?:json)?\s*/i, "").replace(/\s*```$/i, "").trim();
+    }
+    return cleaned;
   }
 
   private async callDeepSeek(prompt: string): Promise<string> {
@@ -73,6 +85,7 @@ export class LLMClient {
         generationConfig: {
           temperature: 0.7,
           maxOutputTokens: 4096,
+          responseMimeType: "application/json",
         },
       }),
     });
