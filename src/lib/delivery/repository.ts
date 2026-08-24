@@ -1,5 +1,6 @@
 import { createClient } from "@supabase/supabase-js";
 import { TurnDeliveryLog } from "./types";
+import { ensureUuid } from "@/lib/utils/uuid";
 
 const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL || "https://placeholder.supabase.co";
 const supabaseAnonKey = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY || "placeholder-key";
@@ -9,9 +10,9 @@ export async function insertTurnDelivery(log: TurnDeliveryLog): Promise<TurnDeli
   const { data, error } = await supabase
     .from("turn_deliveries")
     .insert({
-      log_id: log.log_id,
+      log_id: ensureUuid(log.log_id),
       turn_index: log.turn_index,
-      scenario_id: log.scenario_id,
+      scenario_id: ensureUuid(log.scenario_id),
       replay_count: log.replay_count,
       comprehension_confirmed: log.comprehension_confirmed,
       cognitive_load_escalation: log.cognitive_load_escalation,
@@ -30,7 +31,7 @@ export async function getDeliveriesByScenario(scenarioId: string): Promise<TurnD
   const { data, error } = await supabase
     .from("turn_deliveries")
     .select("*")
-    .eq("scenario_id", scenarioId)
+    .eq("scenario_id", ensureUuid(scenarioId))
     .order("delivered_at", { ascending: true });
 
   if (error) {

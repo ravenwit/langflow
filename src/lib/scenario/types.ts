@@ -4,6 +4,11 @@ export interface WordCard {
   word_de: string;
   grammatical_role: string;
   correct_position: number;
+  lemma_de?: string;
+  meaning_l1?: string;
+  part_of_speech?: string;
+  morphology?: string;
+  rule_explanation?: string;
 }
 
 export interface DialogueTurn {
@@ -20,6 +25,11 @@ export interface SentencePart {
   text: string;
   grammatical_role: string;
   concept_ids: string[];
+  lemma_de?: string;
+  meaning_l1?: string;
+  part_of_speech?: string;
+  morphology?: string;
+  rule_explanation?: string;
 }
 
 export interface Scenario {

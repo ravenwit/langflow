@@ -1,5 +1,6 @@
 import { createClient } from "@supabase/supabase-js";
 import { KinestheticTaskLog } from "./types";
+import { ensureUuid } from "@/lib/utils/uuid";
 
 const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL || "https://placeholder.supabase.co";
 const supabaseAnonKey = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY || "placeholder-key";
@@ -9,10 +10,10 @@ export async function insertKinestheticTaskLog(log: KinestheticTaskLog): Promise
   const { data, error } = await supabase
     .from("kinesthetic_task_logs")
     .insert({
-      log_id: log.log_id,
+      log_id: ensureUuid(log.log_id),
       task_type: log.task_type,
       turn_index: log.turn_index,
-      scenario_id: log.scenario_id,
+      scenario_id: ensureUuid(log.scenario_id),
       completion_method: log.completion_method,
       attempts_used: log.attempts_used,
       correct_count: log.correct_count,
@@ -33,7 +34,7 @@ export async function getKinestheticLogsByScenario(scenarioId: string): Promise<
   const { data, error } = await supabase
     .from("kinesthetic_task_logs")
     .select("*")
-    .eq("scenario_id", scenarioId)
+    .eq("scenario_id", ensureUuid(scenarioId))
     .order("created_at", { ascending: true });
 
   if (error) {

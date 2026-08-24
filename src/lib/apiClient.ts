@@ -1,15 +1,15 @@
-import { Scenario, ScaffoldingConfig, DialogueTurn } from "@/lib/scenario/types";
-import { LLMConfig } from "@/lib/scenario/llmClient";
-import { SessionState } from "@/lib/orchestrator/types";
-import { OrchestratorRequest, OrchestratorResponse } from "@/app/api/orchestrator/route";
-import { GenerateScenarioRequest } from "@/app/api/scenario/route";
-import { DeliveryRequest, DeliveryResponse } from "@/app/api/delivery/route";
-import { KinestheticRequest, KinestheticResponse } from "@/app/api/kinesthetic/route";
-import { OralRequest, OralResponse } from "@/app/api/oral/route";
-import { CognitiveLoadRequest, CognitiveLoadResponse } from "@/app/api/cognitive-load/route";
-import { FeedbackRequest, FeedbackResponse } from "@/lib/feedback/types";
-import { UIStateRequest, UIStateResponse } from "@/app/api/ui-state/route";
-import { VocabularyItem, GrammarConcept } from "@/lib/mastery/types";
+import type { Scenario, ScaffoldingConfig, DialogueTurn } from "@/lib/scenario/types";
+import type { LLMConfig } from "@/lib/scenario/llmClient";
+import type { SessionState } from "@/lib/orchestrator/types";
+import type { OrchestratorRequest, OrchestratorResponse } from "@/app/api/orchestrator/route";
+import type { GenerateScenarioRequest } from "@/app/api/scenario/route";
+import type { DeliveryRequest, DeliveryResponse } from "@/app/api/delivery/route";
+import type { KinestheticRequest, KinestheticResponse } from "@/app/api/kinesthetic/route";
+import type { OralRequest, OralResponse } from "@/app/api/oral/route";
+import type { CognitiveLoadRequest, CognitiveLoadResponse } from "@/app/api/cognitive-load/route";
+import type { FeedbackRequest, FeedbackResponse } from "@/lib/feedback/types";
+import type { UIStateRequest, UIStateResponse } from "@/app/api/ui-state/route";
+import type { VocabularyItem, GrammarConcept } from "@/lib/mastery/types";
 import {
   writeThroughVocabularyUpdate,
   writeThroughVocabularyInsert,
@@ -17,8 +17,8 @@ import {
   syncPendingMasteryMutations,
   getPendingMasteryMutations,
   getOfflineQueueSize,
-  SyncReport,
-  WriteThroughResult,
+  type SyncReport,
+  type WriteThroughResult,
 } from "@/lib/mastery/offlineCache";
 
 export interface ApiClientResult<T> {

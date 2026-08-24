@@ -36,6 +36,11 @@ export interface AnalyticStep {
   grammatical_role: string;
   explanation: string;
   pause_ms: number;
+  lemma_de?: string;
+  meaning_l1?: string;
+  part_of_speech?: string;
+  morphology?: string;
+  rule_explanation?: string;
 }
 
 export interface BreakdownResult {

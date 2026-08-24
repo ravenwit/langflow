@@ -1,5 +1,5 @@
 import { describe, it, expect } from "vitest";
-import { buildFeedback } from "@/lib/feedback/builder";
+import { buildFeedback, buildFeedbackAsync } from "@/lib/feedback/builder";
 import { deliverFeedback, formatFeedbackMessage } from "@/lib/feedback/delivery";
 import { TurnPerformance } from "@/lib/feedback/types";
 
@@ -120,8 +120,6 @@ describe("deliverFeedback", () => {
     expect(result.delivered).toBe(true);
   });
 });
-
-import { buildFeedback, buildFeedbackAsync } from "@/lib/feedback/builder";
 
 describe("buildFeedbackAsync", () => {
   it("generates structured feedback asynchronously and marks fallback flag when unconfigured", async () => {

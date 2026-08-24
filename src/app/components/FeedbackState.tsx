@@ -1,7 +1,7 @@
 "use client";
 
 import React, { useState } from "react";
-import { FeedbackPackage } from "@/lib/feedback/types";
+import type { FeedbackPackage } from "@/lib/feedback/types";
 
 interface FeedbackStateProps {
   feedback: FeedbackPackage;

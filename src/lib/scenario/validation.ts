@@ -1,4 +1,5 @@
- import { Scenario, DialogueTurn } from "./types";
+import { Scenario, DialogueTurn } from "./types";
+import { analyzeGermanConstituent } from "@/lib/delivery/breakdown";
 
 export interface ValidationResult {
   valid: boolean;
@@ -84,14 +85,68 @@ export function ensureScenarioDefaults(data: Record<string, unknown>): Scenario 
     const text_l1 = typeof turn.text_l1 === "string" ? turn.text_l1 : "";
 
     let word_card_set = turn.word_card_set;
-    if ((!word_card_set || !Array.isArray(word_card_set) || word_card_set.length === 0) && text_de) {
-      const words = text_de.replace(/[.,!?]/g, "").split(/\s+/).filter(Boolean);
-      word_card_set = words.map((w: string, idx: number) => ({
-        word_de: w,
-        grammatical_role: idx === 0 ? "SUBJ" : idx === 1 ? "VERB" : "WORD",
-        correct_position: idx,
-      }));
+    const words = text_de.replace(/[.,!?;:"'«»()]/g, "").split(/\s+/).filter(Boolean);
+
+    if (!word_card_set || !Array.isArray(word_card_set) || word_card_set.length === 0) {
+      if (text_de) {
+        word_card_set = words.map((w: string, idx: number) => {
+          const analysis = analyzeGermanConstituent(w, idx, words, text_de);
+          return {
+            word_de: w,
+            grammatical_role: analysis.grammatical_role,
+            correct_position: idx,
+            lemma_de: analysis.lemma_de,
+            meaning_l1: analysis.meaning_l1,
+            part_of_speech: analysis.part_of_speech,
+            morphology: analysis.morphology,
+            rule_explanation: analysis.rule_explanation,
+          };
+        });
+      } else {
+        word_card_set = [];
+      }
+    } else {
+      // Enrich existing cards
+      word_card_set = word_card_set.map((card: any, idx: number) => {
+        const analysis = analyzeGermanConstituent(card.word_de || words[idx] || "", idx, words, text_de);
+        return {
+          word_de: card.word_de || words[idx] || "",
+          grammatical_role: card.grammatical_role || analysis.grammatical_role,
+          correct_position: typeof card.correct_position === "number" ? card.correct_position : idx,
+          lemma_de: card.lemma_de || analysis.lemma_de,
+          meaning_l1: card.meaning_l1 || analysis.meaning_l1,
+          part_of_speech: card.part_of_speech || analysis.part_of_speech,
+          morphology: card.morphology || analysis.morphology,
+          rule_explanation: card.rule_explanation || analysis.rule_explanation,
+        };
+      });
     }
+
+    const annotated_parts =
+      Array.isArray(turn.annotated_parts) && turn.annotated_parts.length > 0
+        ? turn.annotated_parts.map((p: any) => {
+            const analysis = analyzeGermanConstituent(p.text || "", 0, [p.text || ""], text_de);
+            return {
+              text: p.text,
+              grammatical_role: p.grammatical_role || analysis.grammatical_role,
+              concept_ids: p.concept_ids || [],
+              lemma_de: p.lemma_de || analysis.lemma_de,
+              meaning_l1: p.meaning_l1 || analysis.meaning_l1,
+              part_of_speech: p.part_of_speech || analysis.part_of_speech,
+              morphology: p.morphology || analysis.morphology,
+              rule_explanation: p.rule_explanation || analysis.rule_explanation,
+            };
+          })
+        : word_card_set.map((c: any) => ({
+            text: c.word_de,
+            grammatical_role: c.grammatical_role,
+            concept_ids: [],
+            lemma_de: c.lemma_de,
+            meaning_l1: c.meaning_l1,
+            part_of_speech: c.part_of_speech,
+            morphology: c.morphology,
+            rule_explanation: c.rule_explanation,
+          }));
 
     return {
       speaker,
@@ -100,6 +155,7 @@ export function ensureScenarioDefaults(data: Record<string, unknown>): Scenario 
       audio_file_ref: turn.audio_file_ref || null,
       visual_cue_ref: turn.visual_cue_ref || null,
       word_card_set: word_card_set || [],
+      annotated_parts,
     };
   });
 

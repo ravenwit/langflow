@@ -1,5 +1,6 @@
 import { createClient } from "@supabase/supabase-js";
 import { CognitiveLoadRepositoryRecord } from "./types";
+import { ensureUuid } from "@/lib/utils/uuid";
 
 const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL || "https://placeholder.supabase.co";
 const supabaseAnonKey = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY || "placeholder-key";
@@ -9,7 +10,7 @@ export async function insertCognitiveLoadLog(record: CognitiveLoadRepositoryReco
   const { data, error } = await supabase
     .from("cognitive_load_logs")
     .insert({
-      session_id: record.session_id,
+      session_id: ensureUuid(record.session_id),
       turn_index: record.turn_index,
       load_index: record.load_index,
       load_level: record.load_level,
@@ -32,7 +33,7 @@ export async function getCognitiveLoadLogsBySession(sessionId: string): Promise<
   const { data, error } = await supabase
     .from("cognitive_load_logs")
     .select("*")
-    .eq("session_id", sessionId)
+    .eq("session_id", ensureUuid(sessionId))
     .order("turn_index", { ascending: true });
 
   if (error) {

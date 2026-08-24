@@ -464,3 +464,50 @@ describe("buildSyntheticReconstruction", () => {
     expect(result.synthetic_presorted).toBe(true);
   });
 });
+
+describe("analyzeGermanConstituent & Rich Linguistic Breakdown", () => {
+  it("accurately analyzes predicate adjectives, copula verbs, and subject clauses", async () => {
+    const { analyzeGermanConstituent } = await import("@/lib/delivery/breakdown");
+
+    const tollAnalysis = analyzeGermanConstituent("toll", 2, ["Das", "ist", "toll"], "Das ist toll!");
+    expect(tollAnalysis.lemma_de).toBe("toll");
+    expect(tollAnalysis.meaning_l1).toContain("great");
+    expect(tollAnalysis.part_of_speech).toBe("Predicate Adjective");
+    expect(tollAnalysis.grammatical_role).toBe("PRED-ADJ");
+    expect(tollAnalysis.rule_explanation).toContain("predicate adjectives following 'sein' do NOT take adjective declension endings");
+
+    const istAnalysis = analyzeGermanConstituent("ist", 1, ["Das", "ist", "toll"], "Das ist toll!");
+    expect(istAnalysis.lemma_de).toBe("sein");
+    expect(istAnalysis.meaning_l1).toBe("is");
+    expect(istAnalysis.part_of_speech).toContain("Copula Verb");
+    expect(istAnalysis.grammatical_role).toBe("VERB");
+
+    const lernenAnalysis = analyzeGermanConstituent("lernen", 1, ["Deutsch", "lernen"], "Deutsch lernen ist sehr interessant.");
+    expect(lernenAnalysis.lemma_de).toBe("lernen");
+    expect(lernenAnalysis.meaning_l1).toContain("learning");
+    expect(lernenAnalysis.grammatical_role).toBe("INF-SUBJ");
+  });
+
+  it("provides 100% rich linguistic coverage for 'Das ist toll! Deutsch lernen ist sehr interessant.'", async () => {
+    const { getFallbackScenario } = await import("@/lib/scenario/templates");
+    const scenario = getFallbackScenario("computational_physics", "academic_collaboration", "A1");
+
+    const turn5 = scenario.dialogue_turns[4]; // Turn 5
+    expect(turn5.text_de).toBe("Das ist toll! Deutsch lernen ist sehr interessant.");
+    expect(turn5.word_card_set).toBeDefined();
+    expect(turn5.word_card_set?.length).toBe(8);
+
+    // Mathematical sanity check: exactly 8 words, 0 generic 'WORD' placeholders, 100% have lemmas and English meanings
+    const nonGenericRoles = turn5.word_card_set?.filter((c) => c.grammatical_role !== "WORD" && c.grammatical_role !== "UNKNOWN");
+    expect(nonGenericRoles?.length).toBe(8);
+
+    const withLemmas = turn5.word_card_set?.filter((c) => c.lemma_de && c.lemma_de.length > 0);
+    expect(withLemmas?.length).toBe(8);
+
+    const withMeanings = turn5.word_card_set?.filter((c) => c.meaning_l1 && c.meaning_l1.length > 0);
+    expect(withMeanings?.length).toBe(8);
+
+    const withRules = turn5.word_card_set?.filter((c) => c.rule_explanation && c.rule_explanation.length > 0);
+    expect(withRules?.length).toBe(8);
+  });
+});

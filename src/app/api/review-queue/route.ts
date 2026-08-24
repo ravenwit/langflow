@@ -2,6 +2,8 @@ import { NextResponse } from "next/server";
 import { buildReviewQueue } from "@/lib/mastery/reviewQueue";
 import { getVocabularyItems, getGrammarConcepts } from "@/lib/mastery/repository";
 
+export const dynamic = "force-dynamic";
+
 export async function GET(request: Request) {
   try {
     const { searchParams } = new URL(request.url);

@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { runOnboardingIntake } from "@/lib/profile/onboarding";
 import { createUserProfile } from "@/lib/profile/repository";
+import { ensureUuid } from "@/lib/utils/uuid";
 
 export async function POST(request: Request) {
   try {
@@ -13,8 +14,10 @@ export async function POST(request: Request) {
       return NextResponse.json({ error: "Missing required fields" }, { status: 400 });
     }
 
+    const resolvedUserId = ensureUuid(user_id);
+
     const result = runOnboardingIntake({
-      user_id,
+      user_id: resolvedUserId,
       raw_interests,
       daily_contexts,
       calibration_latencies_ms,

@@ -1,7 +1,7 @@
 "use client";
 
 import React, { useState } from "react";
-import { DialogueTurn } from "@/lib/scenario/types";
+import type { DialogueTurn } from "@/lib/scenario/types";
 
 interface KinestheticWordcardStateProps {
   turn: DialogueTurn;

@@ -1,5 +1,6 @@
 import { createClient } from "@supabase/supabase-js";
 import { Scenario } from "./types";
+import { ensureUuid } from "@/lib/utils/uuid";
 
 const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL || "https://placeholder.supabase.co";
 const supabaseAnonKey = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY || "placeholder-key";
@@ -9,7 +10,7 @@ export async function insertScenario(scenario: Scenario): Promise<Scenario> {
   const { data, error } = await supabase
     .from("scenarios")
     .insert({
-      scenario_id: scenario.scenario_id,
+      scenario_id: ensureUuid(scenario.scenario_id),
       generated_at: scenario.generated_at,
       domain_tag: scenario.domain_tag,
       context_tag: scenario.context_tag,
@@ -34,7 +35,7 @@ export async function getScenarioById(scenarioId: string): Promise<Scenario | nu
   const { data, error } = await supabase
     .from("scenarios")
     .select("*")
-    .eq("scenario_id", scenarioId)
+    .eq("scenario_id", ensureUuid(scenarioId))
     .single();
 
   if (error || !data) {
@@ -47,7 +48,7 @@ export async function listScenariosByUser(userId: string, limit: number = 20): P
   const { data, error } = await supabase
     .from("scenarios")
     .select("*")
-    .eq("user_id", userId)
+    .eq("user_id", ensureUuid(userId))
     .order("generated_at", { ascending: false })
     .limit(limit);
 

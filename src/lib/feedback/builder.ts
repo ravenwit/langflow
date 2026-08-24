@@ -28,10 +28,12 @@ export function buildFeedback(performance: TurnPerformance, turnTextDe?: string)
 
   const errors = performance.errors_detected || [];
   if (errors.length > 0) {
-    // Prioritize the most diagnostic error (severity, then type)
     const priorityError = selectPriorityError(errors);
     feedback.grammar_correction = buildRecast(priorityError, turnTextDe);
     feedback.rule_reminder = buildRuleReminder(priorityError);
+  } else if (turnTextDe) {
+    feedback.grammar_correction = `Ja, genau: "${turnTextDe}" — sehr gut formuliert!`;
+    feedback.rule_reminder = "Native word order and inflection were applied correctly.";
   }
 
   if (performance.pronunciation_score && performance.pronunciation_score.problem_phonemes.length > 0) {
@@ -72,6 +74,9 @@ export async function buildFeedbackAsync(
     feedback.grammar_correction = recast;
     feedback.rule_reminder = buildRuleReminder(priorityError);
     feedback.is_llm_recast = isLlmGenerated;
+  } else if (turnTextDe) {
+    feedback.grammar_correction = `Ja, genau: "${turnTextDe}" — sehr gut formuliert!`;
+    feedback.rule_reminder = "Native word order and inflection were applied correctly.";
   }
 
   if (performance.pronunciation_score && performance.pronunciation_score.problem_phonemes.length > 0) {
@@ -132,7 +137,7 @@ async function buildRecastAsync(
       });
 
       const client = new LLMClient(llmConfig);
-      const rawOutput = await client.generateScenario(prompt);
+      const rawOutput = await client.generateScenario(prompt, false);
       const parsed = parseRecastResponse(rawOutput);
       if (parsed) {
         return { recast: parsed, isLlmGenerated: true };
@@ -142,7 +147,7 @@ async function buildRecastAsync(
     }
   }
 
-  return { recast: `Ah, ${corrected} — genau!`, isLlmGenerated: false };
+  return { recast: buildRecast(error, turnTextDe), isLlmGenerated: false };
 }
 
 /**
@@ -151,7 +156,13 @@ async function buildRecastAsync(
 function buildRecast(error: GrammarError, turnTextDe?: string): string {
   const corrected = error.correct_form || turnTextDe || "";
   if (!corrected) return "";
-  return `Ah, ${corrected} — genau!`;
+  const templates = [
+    `Ah, du sagst: "${corrected}" — genau!`,
+    `Genau, man sagt: "${corrected}".`,
+    `Sehr gut formuliert: "${corrected}".`,
+  ];
+  const hash = Math.abs(corrected.split("").reduce((acc, char) => acc + char.charCodeAt(0), 0));
+  return templates[hash % templates.length];
 }
 
 /**
@@ -159,12 +170,12 @@ function buildRecast(error: GrammarError, turnTextDe?: string): string {
  */
 function buildRuleReminder(error: GrammarError): string {
   const rules: Record<string, string> = {
-    GENDER: "Remember: every German noun has a gender (der/die/das).",
-    CASE: "Check the case — the article changes with the grammatical role.",
-    CONJUGATION: "The verb ending must agree with the subject.",
-    WORD_ORDER: "In main clauses, the verb takes position 2.",
-    OMISSION: "Make sure every required part of the sentence is present.",
-    PRONUNCIATION: "Pay attention to the vowel length and consonant sounds.",
+    GENDER: "Every German noun has an inherent gender (der / die / das) which determines article declension.",
+    CASE: "German cases (Nominative, Accusative, Dative, Genitive) signal the grammatical role of nouns in the clause.",
+    CONJUGATION: "Finite verb endings must strictly agree with the subject in person and number.",
+    WORD_ORDER: "In main declarative clauses, the finite verb occupies Position 2 (V2 rule).",
+    OMISSION: "Ensure all core sentence constituents (subject pronoun, auxiliary, or direct object) are present.",
+    PRONUNCIATION: "Pay close attention to vowel length and standard German phonemes.",
   };
-  return rules[error.error_type] || "Review the rule for this structure.";
+  return rules[error.error_type] || "Review the grammatical agreement rule for this clause.";
 }

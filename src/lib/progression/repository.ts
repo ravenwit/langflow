@@ -1,4 +1,5 @@
 import { createClient } from "@supabase/supabase-js";
+import { ensureUuid } from "@/lib/utils/uuid";
 
 const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL || "https://placeholder.supabase.co";
 const supabaseAnonKey = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY || "placeholder-key";
@@ -15,8 +16,8 @@ export async function insertProgressionLog(params: {
   const { data, error } = await supabase
     .from("progression_logs")
     .insert({
-      session_id: params.session_id,
-      user_id: params.user_id,
+      session_id: ensureUuid(params.session_id),
+      user_id: ensureUuid(params.user_id),
       current_month_phase: params.current_month_phase,
       mastery_percentage: params.mastery_percentage,
       sessions_in_phase: params.sessions_in_phase,
@@ -35,7 +36,7 @@ export async function getProgressionLogsBySession(sessionId: string): Promise<un
   const { data, error } = await supabase
     .from("progression_logs")
     .select("*")
-    .eq("session_id", sessionId)
+    .eq("session_id", ensureUuid(sessionId))
     .order("created_at", { ascending: true });
 
   if (error) {

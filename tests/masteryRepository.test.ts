@@ -36,7 +36,7 @@ describe("Mastery Repository — Multi-Tenant Isolation", () => {
 
     expect(fromMock).toHaveBeenCalledWith("vocabulary_items");
     expect(selectMock).toHaveBeenCalledWith("*");
-    expect(eqMock).toHaveBeenCalledWith("user_id", "user-tenant-alpha");
+    expect(eqMock).toHaveBeenCalledWith("user_id", "9cd8c457-dc27-4173-b6fc-7b19ad1bd6de");
     expect(orderMock).toHaveBeenCalledWith("created_at", { ascending: true });
     expect(items).toHaveLength(1);
     expect(items[0].lemma_de).toBe("Gedächtnis");

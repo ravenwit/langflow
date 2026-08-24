@@ -12,10 +12,12 @@ const mockScenario: Scenario = {
   target_grammar_concepts: ["concept-1"],
   target_vocabulary: ["word1"],
   scenario_premise: "Test premise",
+  scenario_premise_l1: "Test premise in English",
   dialogue_turns: [
     {
       speaker: "AI_AGENT",
       text_de: "Hallo",
+      text_l1: "Hello",
       word_card_set: [{ word_de: "Hallo", grammatical_role: "GREETING", correct_position: 0 }],
     },
   ],
@@ -33,16 +35,17 @@ const mockScaffolding: ScaffoldingConfig = {
 const mockSession: SessionState = {
   session_id: "session-123",
   user_id: "user-456",
-  started_at: new Date(),
-  target_turn_count: 10,
+  start_time: new Date(),
   current_turn_index: 0,
+  cognitive_load_index: 0.4,
   modality_chain_state: "AUDITORY_VISUAL",
-  performance_log: [],
-  replay_count_last_5_turns: 0,
+  code_switch_count: 0,
+  anxiety_events: 0,
+  replay_count: 0,
   skipped_turns: 0,
-  current_code_switch_rate: 0,
   new_items_introduced: 0,
-  active_scaffolding: mockScaffolding,
+  performance_log: [],
+  new_items_introduced_this_session: 0,
 };
 
 describe("apiClient", () => {

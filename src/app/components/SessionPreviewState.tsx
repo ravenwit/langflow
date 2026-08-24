@@ -1,18 +1,22 @@
 "use client";
 
 import React from "react";
-import { Scenario } from "@/lib/scenario/types";
+import type { Scenario } from "@/lib/scenario/types";
 
 interface SessionPreviewStateProps {
   scenario: Scenario;
   fallbackUsed?: boolean;
   onConfirmReady: () => void;
+  onRegenerateScenario?: () => void;
+  onOpenSettings?: () => void;
 }
 
 export const SessionPreviewState: React.FC<SessionPreviewStateProps> = ({
   scenario,
   fallbackUsed = true,
   onConfirmReady,
+  onRegenerateScenario,
+  onOpenSettings,
 }) => {
   return (
     <div className="glass-panel-elevated" style={{ padding: "2.5rem", maxWidth: "800px", margin: "0 auto" }}>
@@ -26,16 +30,55 @@ export const SessionPreviewState: React.FC<SessionPreviewStateProps> = ({
           padding: "0.85rem 1.25rem",
           marginBottom: "1.5rem",
           display: "flex",
-          alignItems: "center",
+          alignItems: "flex-start",
+          justifyContent: "space-between",
           gap: "0.75rem"
         }}>
-          <span style={{ fontSize: "1.3rem" }}>⚠️</span>
-          <div>
-            <div style={{ fontWeight: "700", color: "#fbbf24", fontSize: "0.9rem" }}>
-              Default Fallback Scenario Active (Static CEFR Template)
-            </div>
-            <div style={{ fontSize: "0.8rem", color: "var(--text-muted)", marginTop: "0.2rem" }}>
-              Running in offline fallback mode without dynamic variations. Add a Gemini or DeepSeek API key in <strong>Settings</strong> to unlock infinite, real-time customized AI scenarios.
+          <div style={{ display: "flex", gap: "0.75rem", alignItems: "flex-start" }}>
+            <span style={{ fontSize: "1.3rem" }}>⚠️</span>
+            <div>
+              <div style={{ fontWeight: "700", color: "#fbbf24", fontSize: "0.9rem" }}>
+                Default Fallback Scenario Active (Static CEFR Template)
+              </div>
+              <div style={{ fontSize: "0.8rem", color: "var(--text-muted)", marginTop: "0.2rem" }}>
+                Running in offline fallback mode. If you added a key in Settings or .env.local, click <strong>Regenerate</strong> below to fetch a dynamic scenario from Gemini.
+              </div>
+              <div style={{ marginTop: "0.6rem", display: "flex", gap: "0.5rem" }}>
+                {onRegenerateScenario && (
+                  <button
+                    onClick={onRegenerateScenario}
+                    style={{
+                      background: "var(--accent-primary)",
+                      border: "none",
+                      color: "#ffffff",
+                      padding: "0.35rem 0.85rem",
+                      borderRadius: "6px",
+                      fontSize: "0.75rem",
+                      fontWeight: "700",
+                      cursor: "pointer"
+                    }}
+                  >
+                    ⚡ Regenerate with Live AI
+                  </button>
+                )}
+                {onOpenSettings && (
+                  <button
+                    onClick={onOpenSettings}
+                    style={{
+                      background: "rgba(255, 255, 255, 0.1)",
+                      border: "1px solid var(--border-color)",
+                      color: "#ffffff",
+                      padding: "0.35rem 0.85rem",
+                      borderRadius: "6px",
+                      fontSize: "0.75rem",
+                      fontWeight: "600",
+                      cursor: "pointer"
+                    }}
+                  >
+                    ⚙️ Settings
+                  </button>
+                )}
+              </div>
             </div>
           </div>
         </div>
@@ -48,17 +91,37 @@ export const SessionPreviewState: React.FC<SessionPreviewStateProps> = ({
           marginBottom: "1.5rem",
           display: "flex",
           alignItems: "center",
+          justifyContent: "space-between",
           gap: "0.75rem"
         }}>
-          <span style={{ fontSize: "1.3rem" }}>⚡</span>
-          <div>
-            <div style={{ fontWeight: "700", color: "#a5b4fc", fontSize: "0.9rem" }}>
-              Dynamic AI Scenario Generated
-            </div>
-            <div style={{ fontSize: "0.8rem", color: "var(--text-muted)", marginTop: "0.2rem" }}>
-              Tailored dynamically to your domain interests, CEFR level, and spaced repetition review queue.
+          <div style={{ display: "flex", alignItems: "center", gap: "0.75rem" }}>
+            <span style={{ fontSize: "1.3rem" }}>⚡</span>
+            <div>
+              <div style={{ fontWeight: "700", color: "#a5b4fc", fontSize: "0.9rem" }}>
+                Dynamic AI Scenario Generated
+              </div>
+              <div style={{ fontSize: "0.8rem", color: "var(--text-muted)", marginTop: "0.2rem" }}>
+                Tailored dynamically to your domain interests, CEFR level, and spaced repetition review queue.
+              </div>
             </div>
           </div>
+          {onRegenerateScenario && (
+            <button
+              onClick={onRegenerateScenario}
+              style={{
+                background: "rgba(255, 255, 255, 0.1)",
+                border: "1px solid var(--border-color)",
+                color: "#ffffff",
+                padding: "0.35rem 0.75rem",
+                borderRadius: "6px",
+                fontSize: "0.75rem",
+                cursor: "pointer",
+                whiteSpace: "nowrap"
+              }}
+            >
+              🔄 Regenerate
+            </button>
+          )}
         </div>
       )}
 

@@ -1,7 +1,8 @@
 import { NextResponse } from "next/server";
-import { DialogueTurn, ScaffoldingConfig } from "@/lib/scenario/types";
+import { DialogueTurn, ScaffoldingConfig, WordCard } from "@/lib/scenario/types";
 import { deliverTurn, handleComprehensionGate } from "@/lib/delivery/delivery";
 import { buildSyntheticReconstruction, buildAnalyticSteps } from "@/lib/delivery/breakdown";
+import { AnalyticStep } from "@/lib/delivery/types";
 
 export interface DeliveryRequest {
   turn: DialogueTurn;
@@ -27,8 +28,8 @@ export interface DeliveryResponse {
     cognitive_load_escalation: boolean;
   };
   breakdown: {
-    analytic_steps: { part_text: string; grammatical_role: string; explanation: string; pause_ms: number }[];
-    synthetic_word_cards: { word_de: string; grammatical_role: string; correct_position: number }[];
+    analytic_steps: AnalyticStep[];
+    synthetic_word_cards: WordCard[];
     synthetic_presorted: boolean;
   } | null;
 }

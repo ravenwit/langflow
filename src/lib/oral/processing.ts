@@ -6,6 +6,8 @@ import {
   PronunciationEvaluation,
   OralPerformanceRecord,
 } from "./types";
+import { buildGrammarErrorDetectionPrompt, parseGrammarErrorsResponse } from "@/lib/prompts/grammarErrorDetection";
+import { LLMClient, LLMConfig } from "@/lib/scenario/llmClient";
 
 const KNOWN_ENGLISH_WORDS = new Set([
   "a", "about", "above", "across", "after", "again", "against", "all", "almost", "alone",
@@ -388,9 +390,6 @@ export function evaluatePronunciation(_audioInput: unknown, referenceText: strin
     problem_phonemes: [],
   };
 }
-
-import { buildGrammarErrorDetectionPrompt, parseGrammarErrorsResponse } from "@/lib/prompts/grammarErrorDetection";
-import { LLMClient, LLMConfig } from "@/lib/scenario/llmClient";
 
 /**
  * Async LLM-backed grammar evaluation.

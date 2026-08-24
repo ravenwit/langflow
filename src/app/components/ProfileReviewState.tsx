@@ -1,7 +1,7 @@
 "use client";
 
 import React from "react";
-import { UserProfile } from "@/lib/mastery/types";
+import type { UserProfile } from "@/lib/mastery/types";
 
 interface ProfileReviewStateProps {
   profile?: UserProfile;

@@ -10,6 +10,7 @@ interface SessionDebriefStateProps {
     newItemsLearned: number;
     grammarConceptsPracticed: string[];
   };
+  onStartNextSession?: () => void;
   onExit: () => void;
 }
 
@@ -21,6 +22,7 @@ export const SessionDebriefState: React.FC<SessionDebriefStateProps> = ({
     newItemsLearned: 2,
     grammarConceptsPracticed: ["Akkusativ Case", "Perfekt Tense"],
   },
+  onStartNextSession,
   onExit,
 }) => {
   return (
@@ -46,7 +48,7 @@ export const SessionDebriefState: React.FC<SessionDebriefStateProps> = ({
         Session Complete!
       </h2>
       <p style={{ color: "var(--text-muted)", fontSize: "1rem", marginBottom: "2rem" }}>
-        Your working memory and long-term memory traces have been updated.
+        Your working memory and long-term memory traces have been persisted and updated.
       </p>
 
       {/* Grid Summary Cards */}
@@ -111,28 +113,43 @@ export const SessionDebriefState: React.FC<SessionDebriefStateProps> = ({
         </div>
       </div>
 
-      {/* Recommended Rest Notice */}
-      <div style={{ fontSize: "0.85rem", color: "var(--text-muted)", marginBottom: "2rem" }}>
-        ⏱️ Recommended rest interval before next session: <strong>4 to 6 hours</strong> for optimal memory consolidation.
-      </div>
+      {/* Action Buttons */}
+      <div style={{ display: "flex", gap: "1rem", justifyContent: "center", flexWrap: "wrap" }}>
+        {onStartNextSession && (
+          <button
+            onClick={onStartNextSession}
+            style={{
+              padding: "0.9rem 2.25rem",
+              borderRadius: "12px",
+              background: "linear-gradient(135deg, var(--accent-primary), var(--accent-secondary))",
+              border: "none",
+              color: "#ffffff",
+              fontWeight: "700",
+              fontSize: "1rem",
+              cursor: "pointer",
+              boxShadow: "var(--shadow-glow)"
+            }}
+          >
+            Start Next Scenario (Continuous Learning) →
+          </button>
+        )}
 
-      {/* Return Button */}
-      <button
-        onClick={onExit}
-        style={{
-          padding: "0.9rem 2.5rem",
-          borderRadius: "12px",
-          background: "linear-gradient(135deg, var(--accent-primary), var(--accent-secondary))",
-          border: "none",
-          color: "#ffffff",
-          fontWeight: "700",
-          fontSize: "1rem",
-          cursor: "pointer",
-          boxShadow: "var(--shadow-glow)"
-        }}
-      >
-        Return to Dashboard →
-      </button>
+        <button
+          onClick={onExit}
+          style={{
+            padding: "0.9rem 2rem",
+            borderRadius: "12px",
+            background: "rgba(255,255,255,0.08)",
+            border: "1px solid var(--border-color)",
+            color: "#ffffff",
+            fontWeight: "600",
+            fontSize: "1rem",
+            cursor: "pointer"
+          }}
+        >
+          Return to Dashboard
+        </button>
+      </div>
 
     </div>
   );

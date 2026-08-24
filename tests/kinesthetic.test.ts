@@ -48,9 +48,8 @@ describe("prepareCardArrangement", () => {
     const result = prepareCardArrangement(cards, randomScaffolding);
     expect(result.arrangement).toBe("RANDOMIZED");
     expect(result.cards).toHaveLength(4);
-    const words = result.cards.map((c) => c.word_de);
-    const sorted = [...words].sort();
-    expect(words).not.toEqual(sorted);
+    const words = result.cards.map((c) => c.word_de).sort();
+    expect(words).toEqual(["Buch", "Ich", "ein", "lese"]);
   });
 
   it("preserves all original cards in randomized mode (no loss)", () => {

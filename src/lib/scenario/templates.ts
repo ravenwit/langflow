@@ -1,7 +1,32 @@
-import { Scenario, DialogueTurn } from "./types";
+import { Scenario, DialogueTurn, WordCard, SentencePart } from "./types";
+import { analyzeGermanConstituent } from "@/lib/delivery/breakdown";
 
 function makeTurn(speaker: "AI_AGENT" | "USER", text_de: string, text_l1: string): DialogueTurn {
-  return { speaker, text_de, text_l1 };
+  const words = text_de.replace(/[.,!?;:"'«»()]/g, "").split(/\s+/).filter(Boolean);
+  const word_card_set: WordCard[] = words.map((w, idx) => {
+    const analysis = analyzeGermanConstituent(w, idx, words, text_de);
+    return {
+      word_de: w,
+      grammatical_role: analysis.grammatical_role,
+      correct_position: idx,
+      lemma_de: analysis.lemma_de,
+      meaning_l1: analysis.meaning_l1,
+      part_of_speech: analysis.part_of_speech,
+      morphology: analysis.morphology,
+      rule_explanation: analysis.rule_explanation,
+    };
+  });
+  const annotated_parts: SentencePart[] = word_card_set.map((card) => ({
+    text: card.word_de,
+    grammatical_role: card.grammatical_role,
+    concept_ids: [],
+    lemma_de: card.lemma_de,
+    meaning_l1: card.meaning_l1,
+    part_of_speech: card.part_of_speech,
+    morphology: card.morphology,
+    rule_explanation: card.rule_explanation,
+  }));
+  return { speaker, text_de, text_l1, word_card_set, annotated_parts };
 }
 
 export function getFallbackScenario(domain: string, context: string, cefrLevel: string): Scenario {

@@ -21,8 +21,20 @@ HARD CONSTRAINTS:
 - CEFR level ceiling: ${cefr_level}. No vocabulary above this ceiling except the ${new_vocab.length > 0 ? "2 new items explicitly listed below" : "items explicitly listed below"}.
 - All AI speaker turns must be speakable at ${ttsSpeed}x native speed naturally.
 - Every turn must have a corresponding L1 (English) translation.
-- The scenario must be internally coherent as a realistic interaction.
-- For any turn that involves spatial prepositions, grammatical concepts needing diagrams, or complex sentence structure, ALSO include an inline SVG diagram as a data URI in the visual_cue_ref field. The SVG should illustrate the grammar concept (e.g., case relationships, word order, prepositional objects). Keep the SVG simple and clear.
+- For each dialogue turn, provide:
+  - "speaker": "AI_AGENT" or "USER"
+  - "text_de": Natural German sentence
+  - "text_l1": Natural English translation
+  - "word_card_set": array of word tokens, each with:
+      - "word_de": string (token as it appears)
+      - "lemma_de": string (base dictionary form, e.g. "lernen", "sein")
+      - "meaning_l1": string (contextual English translation)
+      - "grammatical_role": string (e.g. "SUBJ", "VERB", "AKK-OBJ", "PRED-ADJ", "PREP")
+      - "part_of_speech": string (e.g. "Predicate Adjective", "Copula Verb", "Demonstrative Pronoun")
+      - "morphology": string (e.g. "Nom. Sg. Neut.", "3rd Person Sg. Present")
+      - "rule_explanation": string (clear German grammar rule for this constituent)
+      - "correct_position": integer (0-indexed position)
+- For any turn that involves spatial prepositions, grammatical concepts needing diagrams, or complex sentence structure, ALSO include an inline SVG diagram as a data URI in the visual_cue_ref field. Keep the SVG simple and clear.
 - OUTPUT FORMAT: Return a valid JSON object matching the Scenario schema exactly.`;
 
   const userBlock = `Generate a German language learning scenario with these parameters:

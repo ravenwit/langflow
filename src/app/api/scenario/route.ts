@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { generateScenario } from "@/lib/scenario/generator";
 import { VocabularyItem, GrammarConcept } from "@/lib/mastery/types";
+import { LLMProviderType } from "@/lib/scenario/llmClient";
 
 export interface GenerateScenarioRequest {
   interest_domains: { domain_label: string; domain_weight: number; sub_topics: string[] }[];
@@ -11,21 +12,18 @@ export interface GenerateScenarioRequest {
   month_phase: number;
   new_items_introduced_this_session: number;
   last_used_context?: string;
-  llm_provider: "deepseek" | "gemini";
+  llm_provider: LLMProviderType;
   llm_api_key: string;
+  llm_model?: string;
 }
 
 export async function POST(request: Request) {
   try {
     const body = (await request.json()) as GenerateScenarioRequest;
-    const { interest_domains, daily_contexts, review_queue, all_vocabulary, cognitive_load_index, month_phase, new_items_introduced_this_session, last_used_context, llm_provider, llm_api_key } = body;
+    const { interest_domains, daily_contexts, review_queue, all_vocabulary, cognitive_load_index, month_phase, new_items_introduced_this_session, last_used_context, llm_provider, llm_api_key, llm_model } = body;
 
-    const provider = llm_provider || (process.env.LLM_PROVIDER as "deepseek" | "gemini") || "gemini";
-    const apiKey = llm_api_key || (provider === "gemini" ? process.env.GEMINI_API_KEY : process.env.DEEPSEEK_API_KEY) || "";
-
-    if (!apiKey) {
-      return NextResponse.json({ error: "llm_api_key is required (set LLM_PROVIDER and GEMINI_API_KEY in .env.local)" }, { status: 400 });
-    }
+    const provider = (llm_provider as "deepseek" | "gemini") || (process.env.LLM_PROVIDER as "deepseek" | "gemini") || "gemini";
+    const apiKey = llm_api_key || (provider === "gemini" ? process.env.GEMINI_API_KEY : process.env.DEEPSEEK_API_KEY) || process.env.GEMINI_API_KEY || process.env.DEEPSEEK_API_KEY || "";
 
     const result = await generateScenario({
       interestDomains: interest_domains,
@@ -39,6 +37,7 @@ export async function POST(request: Request) {
       llmConfig: {
         provider,
         apiKey,
+        model: llm_model,
       },
     });
 

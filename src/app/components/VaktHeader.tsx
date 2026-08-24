@@ -1,7 +1,7 @@
 "use client";
 
 import React from "react";
-import { AppUIState } from "@/lib/uiStateMachine/types";
+import type { AppUIState } from "@/lib/uiStateMachine/types";
 
 interface VaktHeaderProps {
   currentState: AppUIState;
