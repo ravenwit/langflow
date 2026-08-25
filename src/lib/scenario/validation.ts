@@ -40,6 +40,9 @@ export function validateScenario(data: unknown): ValidationResult {
   }
 
   if (Array.isArray(scenario.dialogue_turns)) {
+    if (scenario.dialogue_turns.length === 0) {
+      errors.push("dialogue_turns array cannot be empty");
+    }
     scenario.dialogue_turns.forEach((turn: unknown, index: number) => {
       const turnErrors = validateDialogueTurn(turn, index);
       errors.push(...turnErrors);
@@ -78,11 +81,46 @@ function validateDialogueTurn(turn: unknown, index: number): string[] {
 }
 
 export function ensureScenarioDefaults(data: Record<string, unknown>): Scenario {
-  const turnsRaw = Array.isArray(data.dialogue_turns) ? data.dialogue_turns : [];
+  const root = (data.scenario && typeof data.scenario === "object") ? (data.scenario as Record<string, unknown>) : data;
+  const meta = (root.metadata && typeof root.metadata === "object") ? (root.metadata as Record<string, unknown>) : {};
+
+  const turnsRaw = Array.isArray(root.dialogue_turns)
+    ? root.dialogue_turns
+    : Array.isArray(root.dialogue)
+      ? root.dialogue
+      : Array.isArray(root.turns)
+        ? root.turns
+        : Array.isArray(root.turns_list)
+          ? root.turns_list
+          : Array.isArray(data.dialogue_turns)
+            ? data.dialogue_turns
+            : Array.isArray(data.dialogue)
+              ? data.dialogue
+              : Array.isArray(data.turns)
+                ? data.turns
+                : [];
+
   const turns: DialogueTurn[] = turnsRaw.map((turn: any) => {
-    const speaker = turn.speaker === "USER" ? "USER" : "AI_AGENT";
-    const text_de = typeof turn.text_de === "string" ? turn.text_de : "";
-    const text_l1 = typeof turn.text_l1 === "string" ? turn.text_l1 : "";
+    const rawSpeaker = String(turn.speaker || turn.role || "").toUpperCase();
+    const speaker = rawSpeaker.includes("USER") || rawSpeaker.includes("LEARNER") ? "USER" : "AI_AGENT";
+    const text_de = typeof turn.text_de === "string"
+      ? turn.text_de
+      : typeof turn.german === "string"
+        ? turn.german
+        : typeof turn.de === "string"
+          ? turn.de
+          : typeof turn.text === "string"
+            ? turn.text
+            : "";
+    const text_l1 = typeof turn.text_l1 === "string"
+      ? turn.text_l1
+      : typeof turn.english === "string"
+        ? turn.english
+        : typeof turn.en === "string"
+          ? turn.en
+          : typeof turn.translation === "string"
+            ? turn.translation
+            : "";
 
     let word_card_set = turn.word_card_set;
     const words = text_de.replace(/[.,!?;:"'«»()]/g, "").split(/\s+/).filter(Boolean);
@@ -160,16 +198,16 @@ export function ensureScenarioDefaults(data: Record<string, unknown>): Scenario 
   });
 
   return {
-    scenario_id: (data.scenario_id as string) || crypto.randomUUID(),
-    generated_at: (data.generated_at as string) || new Date().toISOString(),
-    domain_tag: (data.domain_tag as string) || "general",
-    context_tag: (data.context_tag as string) || "general",
-    difficulty_level: (data.difficulty_level as Scenario["difficulty_level"]) || "A1",
-    target_grammar_concepts: (data.target_grammar_concepts as string[]) || [],
-    target_vocabulary: (data.target_vocabulary as string[]) || [],
-    scenario_premise: (data.scenario_premise as string) || "Scenario dialogue",
-    scenario_premise_l1: (data.scenario_premise_l1 as string) || "Scenario dialogue",
+    scenario_id: String(root.scenario_id || meta.scenario_id || data.scenario_id || crypto.randomUUID()),
+    generated_at: String(root.generated_at || meta.generated_at || data.generated_at || new Date().toISOString()),
+    domain_tag: String(root.domain_tag || meta.domain || root.domain || data.domain_tag || "general"),
+    context_tag: String(root.context_tag || meta.context || root.context || data.context_tag || "general"),
+    difficulty_level: (root.difficulty_level || meta.cefr_level || root.cefr_level || data.difficulty_level || "A1") as Scenario["difficulty_level"],
+    target_grammar_concepts: (root.target_grammar_concepts || meta.target_grammar || root.target_grammar || data.target_grammar_concepts || []) as string[],
+    target_vocabulary: (root.target_vocabulary || meta.target_vocab || root.target_vocab || data.target_vocabulary || []) as string[],
+    scenario_premise: String(root.scenario_premise || root.premise || meta.premise || data.scenario_premise || "German dialogue practice"),
+    scenario_premise_l1: String(root.scenario_premise_l1 || root.premise_l1 || root.premise_en || meta.premise_l1 || data.scenario_premise_l1 || "German dialogue practice"),
     dialogue_turns: turns,
-    review_concepts_embedded: (data.review_concepts_embedded as string[]) || [],
+    review_concepts_embedded: (root.review_concepts_embedded || meta.review_concepts || root.review_concepts || data.review_concepts_embedded || []) as string[],
   };
 }

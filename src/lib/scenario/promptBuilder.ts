@@ -34,8 +34,8 @@ HARD CONSTRAINTS:
       - "morphology": string (e.g. "Nom. Sg. Neut.", "3rd Person Sg. Present")
       - "rule_explanation": string (clear German grammar rule for this constituent)
       - "correct_position": integer (0-indexed position)
-- For any turn that involves spatial prepositions, grammatical concepts needing diagrams, or complex sentence structure, ALSO include an inline SVG diagram as a data URI in the visual_cue_ref field. Keep the SVG simple and clear.
-- OUTPUT FORMAT: Return a valid JSON object matching the Scenario schema exactly.`;
+- Keep visual_cue_ref concise (e.g. short SVG data URI or null).
+- OUTPUT FORMAT: Return a valid JSON object matching the Scenario schema exactly. Ensure valid JSON syntax with no unescaped quotes.`;
 
   const userBlock = `Generate a German language learning scenario with these parameters:
 

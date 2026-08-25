@@ -12,8 +12,23 @@ export interface GrammarErrorDetectionInput {
 }
 
 export const GRAMMAR_ERROR_DETECTION_SYSTEM = `
-You are a precise German grammar analyst. Analyze the provided German utterance and identify grammatical errors.
-Return a structured JSON list of errors only. Do not add commentary.
+You are a precise German language grammar and linguistics analyst. Analyze the user's spoken German utterance against the target sentence and grammatical concepts.
+Detect any grammatical errors (such as word order mismatches, incorrect case/declension, wrong verb conjugation, omitted constituents, gender mismatch, or pronunciation/phoneme errors).
+
+Return a valid JSON object with an "errors" array:
+{
+  "errors": [
+    {
+      "error_type": "GENDER" | "CASE" | "CONJUGATION" | "WORD_ORDER" | "PRONUNCIATION" | "OMISSION",
+      "incorrect_form": "exact incorrect segment",
+      "correct_form": "corrected German form",
+      "concept_id": "concept-identifier",
+      "severity": "CRITICAL" | "MODERATE" | "MINOR"
+    }
+  ]
+}
+
+If no errors are present, return { "errors": [] }.
 `;
 
 export function buildGrammarErrorDetectionPrompt(input: GrammarErrorDetectionInput): string {
@@ -27,26 +42,26 @@ USER UTTERANCE: ${input.user_utterance}
 TARGET SENTENCE: ${input.target_sentence}
 GRAMMAR CONCEPTS BEING PRACTICED: ${conceptList}
 
-For each error found, return:
-{
-    "error_type": [GENDER | CASE | CONJUGATION | WORD_ORDER | PRONUNCIATION | OMISSION],
-    "incorrect_form": "...",
-    "correct_form": "...",
-    "concept_id": "...",
-    "severity": [CRITICAL | MODERATE | MINOR]
-}
-If no errors: return empty list [].`;
+Return the JSON analysis now:`;
 }
 
 /**
- * Lightweight structural validator for the LLM's grammar error response.
- * Ensures each returned error matches the GrammarError schema.
+ * Robust structural parser for the LLM's grammar error response.
+ * Handles both top-level arrays and { "errors": [...] } objects.
  */
 export function parseGrammarErrorsResponse(rawJson: string): GrammarError[] {
   try {
     const parsed = JSON.parse(rawJson);
-    if (!Array.isArray(parsed)) return [];
-    return parsed
+    let list: any[] = [];
+    if (Array.isArray(parsed)) {
+      list = parsed;
+    } else if (parsed && typeof parsed === "object" && Array.isArray(parsed.errors)) {
+      list = parsed.errors;
+    } else if (parsed && typeof parsed === "object" && Array.isArray(parsed.grammar_errors)) {
+      list = parsed.grammar_errors;
+    }
+
+    return list
       .filter((e) => e && typeof e === "object")
       .map((e) => ({
         error_type: normalizeErrorType(e.error_type),
@@ -63,10 +78,12 @@ export function parseGrammarErrorsResponse(rawJson: string): GrammarError[] {
 
 function normalizeErrorType(value: unknown): GrammarError["error_type"] {
   const valid = ["GENDER", "CASE", "CONJUGATION", "WORD_ORDER", "PRONUNCIATION", "OMISSION"];
-  return valid.includes(String(value)) ? (value as GrammarError["error_type"]) : "OMISSION";
+  const upper = String(value || "").toUpperCase().replace(/[^A-Z_]/g, "");
+  return valid.includes(upper) ? (upper as GrammarError["error_type"]) : "OMISSION";
 }
 
 function normalizeSeverity(value: unknown): GrammarError["severity"] {
   const valid = ["CRITICAL", "MODERATE", "MINOR"];
-  return valid.includes(String(value)) ? (value as GrammarError["severity"]) : "MODERATE";
+  const upper = String(value || "").toUpperCase().replace(/[^A-Z_]/g, "");
+  return valid.includes(upper) ? (upper as GrammarError["severity"]) : "MODERATE";
 }

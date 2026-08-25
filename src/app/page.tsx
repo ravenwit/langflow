@@ -27,7 +27,7 @@ import type { Scenario } from "@/lib/scenario/types";
 import type { FeedbackPackage } from "@/lib/feedback/types";
 import type { UserProfile } from "@/lib/mastery/types";
 import type { LLMConfig } from "@/lib/scenario/llmClient";
-import { normalizeGeminiModel } from "@/lib/scenario/llmClient";
+import { normalizeGeminiModel, getDefaultModelForProvider } from "@/lib/scenario/llmClient";
 import { ensureUuid, generateUuid } from "@/lib/utils/uuid";
 
 export default function Home() {
@@ -41,9 +41,9 @@ export default function Home() {
   const [isAnalyzingOral, setIsAnalyzingOral] = useState<boolean>(false);
 
   const [llmConfig, setLlmConfig] = useState<LLMConfig>({
-    provider: "gemini",
+    provider: "mistral",
     apiKey: "",
-    model: "gemini-3.6-flash",
+    model: "mistral-small-latest",
   });
 
   // Restore saved LLM configuration from localStorage
@@ -53,8 +53,8 @@ export default function Home() {
       if (saved) {
         const parsed = JSON.parse(saved);
         if (parsed && typeof parsed === "object") {
-          const provider = parsed.provider || "gemini";
-          const model = provider === "gemini" ? normalizeGeminiModel(parsed.model) : (parsed.model || "deepseek-chat");
+          const provider = parsed.provider || "mistral";
+          const model = provider === "gemini" ? normalizeGeminiModel(parsed.model) : (parsed.model || getDefaultModelForProvider(provider));
           setLlmConfig({ provider, apiKey: parsed.apiKey || "", model });
         }
       }

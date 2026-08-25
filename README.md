@@ -139,25 +139,61 @@ All 18 test suites run under Vitest (302 tests).
 ### Section 17 — Error States & Fallback Logic
 - `src/lib/errors/registry.ts` — unified error registry with all 7 fallback handlers
 
-## LLM Providers
+## LLM Providers & Dynamic Model Discovery
+
+LangFlow supports 5 production LLM providers with zero dummy/stub implementations. It features **Dynamic Model Discovery** via an interactive ComboBox UI that automatically queries each provider's models endpoint when credentials change, complemented by an offline-resilient curated catalog.
 
 Configure via `.env.local`:
 
-### DeepSeek (default)
+### 1. Mistral AI (Default Active)
+```env
+LLM_PROVIDER=mistral
+MISTRAL_API_KEY=your_mistral_api_key_here
+MISTRAL_MODEL=mistral-small-latest
 ```
-LLM_PROVIDER=deepseek
-DEEPSEEK_API_KEY=sk-...
-DEEPSEEK_API_URL=https://api.deepseek.com/chat/completions
-DEEPSEEK_MODEL=deepseek-chat
-```
+- **Endpoint**: `https://api.mistral.ai/v1/chat/completions` (with JSON mode `response_format: { type: "json_object" }`)
+- **Live Discovery**: `https://api.mistral.ai/v1/models`
+- **Supported Models**: `mistral-small-latest`, `mistral-large-latest`, `mistral-medium-latest`, `codestral-latest`, `ministral-8b-latest`, `open-mistral-nemo`.
 
-### Gemini (alternative)
+### 2. Groq LPU (Ultra-Low Latency)
+```env
+LLM_PROVIDER=groq
+GROQ_API_KEY=gsk_...
+GROQ_MODEL=llama-3.3-70b-versatile
 ```
+- **Endpoint**: `https://api.groq.com/openai/v1/chat/completions`
+- **Live Discovery**: `https://api.groq.com/openai/v1/models`
+- **Supported Models**: `llama-3.3-70b-versatile`, `llama-3.1-8b-instant`, `mixtral-8x7b-32768`, `gemma2-9b-it`.
+
+### 3. Google Gemini
+```env
 LLM_PROVIDER=gemini
 GEMINI_API_KEY=AIza...
+GEMINI_MODEL=gemini-2.5-flash
 ```
+- **Endpoint**: `https://generativelanguage.googleapis.com/v1beta/models/{model}:generateContent`
+- **Live Discovery**: `https://generativelanguage.googleapis.com/v1beta/models`
 
-Both providers have free tiers. The system uses OpenAI-compatible format for DeepSeek and Google native format for Gemini.
+### 4. DeepSeek
+```env
+LLM_PROVIDER=deepseek
+DEEPSEEK_API_KEY=sk-...
+DEEPSEEK_MODEL=deepseek-chat
+```
+- **Endpoint**: `https://api.deepseek.com/chat/completions`
+
+### 5. OpenAI
+```env
+LLM_PROVIDER=openai
+OPENAI_API_KEY=sk-...
+OPENAI_MODEL=gpt-4o-mini
+```
+- **Endpoint**: `https://api.openai.com/v1/chat/completions`
+- **Live Discovery**: `https://api.openai.com/v1/models`
+
+### Model Discovery API Endpoint
+- `GET /api/llm/models?provider=<provider>` — Returns live or curated models for the configured server provider.
+- `POST /api/llm/models` with `{ provider, apiKey }` — Fetches real-time available models directly for the specified provider and API key.
 
 ## TTS
 

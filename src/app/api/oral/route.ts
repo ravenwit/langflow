@@ -3,7 +3,7 @@ import { DialogueTurn, ScaffoldingConfig } from "@/lib/scenario/types";
 import { runOralPreparation } from "@/lib/oral/preparation";
 import { processOralOutput, processOralOutputAsync, buildOralPerformanceRecord } from "@/lib/oral/processing";
 import { updateMasteryScores } from "@/lib/oral/masteryUpdate";
-import { LLMConfig } from "@/lib/scenario/llmClient";
+import { LLMConfig, getDefaultEnvLLMConfig } from "@/lib/scenario/llmClient";
 
 export interface OralRequest {
   action: "PREPARE" | "PROCESS";
@@ -73,7 +73,8 @@ export async function POST(request: Request) {
         return NextResponse.json({ error: "transcript is required for PROCESS action" }, { status: 400 });
       }
 
-      const llmConfig = body.llm_config || (process.env.GEMINI_API_KEY ? { provider: "gemini" as const, apiKey: process.env.GEMINI_API_KEY } : undefined);
+      const defaultEnv = getDefaultEnvLLMConfig();
+      const llmConfig = body.llm_config || (defaultEnv.apiKey ? defaultEnv : undefined);
       const processingResult = await processOralOutputAsync(transcript, turn, llmConfig);
       const performanceRecord = buildOralPerformanceRecord(response_latency_ms, processingResult, "ORAL");
       const masteryUpdates = updateMasteryScores(turn, performanceRecord);

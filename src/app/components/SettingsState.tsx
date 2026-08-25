@@ -3,6 +3,8 @@
 import React, { useState } from "react";
 import type { ScaffoldingConfig } from "@/lib/scenario/types";
 import type { LLMConfig, LLMProviderType } from "@/lib/scenario/llmClient";
+import { getDefaultModelForProvider } from "@/lib/scenario/llmClient";
+import { ModelComboBox } from "./ModelComboBox";
 
 interface SettingsStateProps {
   scaffolding?: ScaffoldingConfig;
@@ -23,34 +25,31 @@ export const SettingsState: React.FC<SettingsStateProps> = ({
     codeswitching_invite_shown: true,
   },
   ttsSpeed = 0.85,
-  llmConfig = { provider: "gemini", apiKey: "" },
+  llmConfig = { provider: "mistral", apiKey: "" },
   onUpdateScaffolding,
   onUpdateTtsSpeed,
   onUpdateLlmConfig,
   onBack,
 }) => {
-  const [provider, setProvider] = useState<LLMProviderType>(llmConfig.provider || "gemini");
+  const [provider, setProvider] = useState<LLMProviderType>(llmConfig.provider || "mistral");
   const [apiKey, setApiKey] = useState<string>(llmConfig.apiKey || "");
   const [model, setModel] = useState<string>(
-    llmConfig.model || (llmConfig.provider === "deepseek" ? "deepseek-chat" : "gemini-3.6-flash")
+    llmConfig.model || getDefaultModelForProvider(llmConfig.provider || "mistral")
   );
   const [savedBanner, setSavedBanner] = useState<string | null>(null);
   const [testStatus, setTestStatus] = useState<{ testing: boolean; result?: { ok: boolean; message: string; latencyMs?: number } }>({ testing: false });
 
   const handleProviderChange = (newProvider: LLMProviderType) => {
     setProvider(newProvider);
-    if (newProvider === "gemini") {
-      setModel("gemini-3.6-flash");
-    } else {
-      setModel("deepseek-chat");
-    }
+    setModel(getDefaultModelForProvider(newProvider));
+    setTestStatus({ testing: false });
   };
 
   const handleSaveLlm = () => {
     if (onUpdateLlmConfig) {
       onUpdateLlmConfig({ provider, apiKey: apiKey.trim(), model: model.trim() });
     }
-    setSavedBanner("LLM configuration updated successfully. Generating new dynamic scenario...");
+    setSavedBanner(`LLM configuration saved (${provider} / ${model.trim()}). Regenerating dynamic scenario...`);
     setTimeout(() => setSavedBanner(null), 4000);
   };
 
@@ -73,8 +72,55 @@ export const SettingsState: React.FC<SettingsStateProps> = ({
 
   const isLlmActive = Boolean(apiKey.trim());
 
+  const getProviderInfo = (prov: LLMProviderType) => {
+    switch (prov) {
+      case "mistral":
+        return {
+          name: "Mistral AI (European Open/Frontier Models)",
+          keyPlaceholder: "4DUS... or your Mistral API key",
+          label: "Mistral AI API Key",
+          badge: "MISTRAL AI",
+          help: "Mistral AI provides frontier multilingual models with high German nuance and precise structured JSON output.",
+        };
+      case "groq":
+        return {
+          name: "Groq (Ultra Low-Latency LPU Engine)",
+          keyPlaceholder: "gsk_... or your Groq API key",
+          label: "Groq API Key",
+          badge: "GROQ LPU",
+          help: "Groq runs open models (Llama 3.3, Llama 3.1) with near-instant token generation for real-time speech evaluation.",
+        };
+      case "gemini":
+        return {
+          name: "Google Gemini (gemini-2.5-flash)",
+          keyPlaceholder: "AIzaSy... or your Gemini API key",
+          label: "Google AI Studio API Key",
+          badge: "GOOGLE GEMINI",
+          help: "Google Gemini offers multimodal understanding with generous free rate limits.",
+        };
+      case "deepseek":
+        return {
+          name: "DeepSeek AI (deepseek-chat)",
+          keyPlaceholder: "sk-... or your DeepSeek API key",
+          label: "DeepSeek Platform API Key",
+          badge: "DEEPSEEK AI",
+          help: "DeepSeek offers low-cost reasoning and conversational intelligence.",
+        };
+      case "openai":
+        return {
+          name: "OpenAI (GPT-4o, GPT-4o Mini)",
+          keyPlaceholder: "sk-proj-... or your OpenAI key",
+          label: "OpenAI API Key",
+          badge: "OPENAI",
+          help: "OpenAI GPT-4o series models provide robust multilingual German instruction.",
+        };
+    }
+  };
+
+  const currentInfo = getProviderInfo(provider);
+
   return (
-    <div className="glass-panel-elevated" style={{ padding: "2.5rem", maxWidth: "760px", margin: "0 auto" }}>
+    <div className="glass-panel-elevated" style={{ padding: "2.5rem", maxWidth: "780px", margin: "0 auto" }}>
       
       <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: "1.5rem" }}>
         <div>
@@ -82,7 +128,7 @@ export const SettingsState: React.FC<SettingsStateProps> = ({
             Configuration & Pipeline Controls
           </span>
           <h2 style={{ fontSize: "1.5rem", fontWeight: "700", color: "#ffffff" }}>
-            Engine Settings & AI Scaffolding
+            Engine Settings & AI LLM Providers
           </h2>
         </div>
         <button
@@ -128,7 +174,7 @@ export const SettingsState: React.FC<SettingsStateProps> = ({
           <div style={{ display: "flex", alignItems: "center", gap: "0.5rem" }}>
             <span style={{ fontSize: "1.2rem" }}>{isLlmActive ? "⚡" : "⚠️"}</span>
             <span style={{ fontWeight: "700", color: "#ffffff", fontSize: "1rem" }}>
-              {isLlmActive ? "Live AI Pipeline Configured" : "Default Mode (Static Fallbacks)"}
+              {isLlmActive ? `Live AI Pipeline Configured (${provider})` : "Default Mode (Static Fallback Templates)"}
             </span>
           </div>
           <span style={{
@@ -139,18 +185,20 @@ export const SettingsState: React.FC<SettingsStateProps> = ({
             color: isLlmActive ? "var(--accent-primary)" : "var(--accent-amber)",
             fontWeight: "700"
           }}>
-            {isLlmActive ? "DYNAMIC LLM" : "DEFAULT TEMPLATES"}
+            {isLlmActive ? currentInfo.badge : "DEFAULT TEMPLATES"}
           </span>
         </div>
 
-        <p style={{ fontSize: "0.85rem", color: "var(--text-muted)", marginBottom: "1rem", lineHeight: "1.4" }}>
-          Enter your <strong>Google Gemini API Key</strong> (or DeepSeek key) below. When active, LangFlow dynamically generates personalized CEFR scenarios, live oral error detection, and authentic conversational recasts.
+        <p style={{ fontSize: "0.85rem", color: "var(--text-muted)", marginBottom: "1.2rem", lineHeight: "1.4" }}>
+          {currentInfo.help} LangFlow dynamically orchestrates CEFR German dialogue scenarios, real-time oral grammar diagnostics, and native conversational recasts.
         </p>
 
-        <div style={{ display: "grid", gap: "1rem" }}>
+        <div style={{ display: "grid", gap: "1.25rem" }}>
+          
+          {/* Provider Selection */}
           <div>
-            <label style={{ display: "block", fontSize: "0.8rem", color: "var(--text-muted)", marginBottom: "0.3rem", fontWeight: "600" }}>
-              LLM Provider
+            <label style={{ display: "block", fontSize: "0.8rem", color: "var(--text-muted)", marginBottom: "0.35rem", fontWeight: "600" }}>
+              LLM Provider Engine
             </label>
             <select
               value={provider}
@@ -160,112 +208,42 @@ export const SettingsState: React.FC<SettingsStateProps> = ({
                 background: "rgba(0,0,0,0.5)",
                 border: "1px solid var(--border-color)",
                 color: "#ffffff",
-                padding: "0.6rem 0.8rem",
+                padding: "0.65rem 0.85rem",
                 borderRadius: "8px",
-                fontSize: "0.9rem"
+                fontSize: "0.9rem",
+                cursor: "pointer"
               }}
             >
-              <option value="gemini">Google Gemini (Recommended: gemini-3.6-flash)</option>
-              <option value="deepseek">DeepSeek AI (deepseek-chat)</option>
+              <option value="mistral">Mistral AI (Recommended: mistral-small-latest, mistral-large-latest)</option>
+              <option value="groq">Groq (Ultra Low Latency: llama-3.3-70b, llama-3.1-8b)</option>
+              <option value="gemini">Google Gemini (gemini-2.5-flash, gemini-2.5-flash-lite)</option>
+              <option value="deepseek">DeepSeek AI (deepseek-chat, deepseek-reasoner)</option>
+              <option value="openai">OpenAI (GPT-4o, GPT-4o Mini)</option>
             </select>
           </div>
 
+          {/* Dynamic Model Selection ComboBox */}
           <div>
-            <label style={{ display: "block", fontSize: "0.8rem", color: "var(--text-muted)", marginBottom: "0.3rem", fontWeight: "600" }}>
-              Model Name (Free Tier Preset or Custom)
+            <label style={{ display: "block", fontSize: "0.8rem", color: "var(--text-muted)", marginBottom: "0.35rem", fontWeight: "600" }}>
+              Active Model (Live Auto-Discovery & Curated Catalog)
             </label>
-            <div style={{ display: "flex", gap: "0.5rem", marginBottom: "0.5rem", flexWrap: "wrap" }}>
-              {provider === "gemini" ? (
-                <>
-                  <button
-                    type="button"
-                    onClick={() => setModel("gemini-2.5-flash")}
-                    style={{
-                      background: model === "gemini-2.5-flash" ? "var(--accent-primary)" : "rgba(255,255,255,0.06)",
-                      border: "1px solid var(--border-color)",
-                      color: "#ffffff",
-                      padding: "0.3rem 0.6rem",
-                      borderRadius: "6px",
-                      fontSize: "0.75rem",
-                      cursor: "pointer"
-                    }}
-                  >
-                    ✨ gemini-2.5-flash (High Quota Free)
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => setModel("gemini-2.5-flash-lite")}
-                    style={{
-                      background: model === "gemini-2.5-flash-lite" ? "var(--accent-primary)" : "rgba(255,255,255,0.06)",
-                      border: "1px solid var(--border-color)",
-                      color: "#ffffff",
-                      padding: "0.3rem 0.6rem",
-                      borderRadius: "6px",
-                      fontSize: "0.75rem",
-                      cursor: "pointer"
-                    }}
-                  >
-                    ⚡ gemini-2.5-flash-lite (Fast & High Limit)
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => setModel("gemini-1.5-flash")}
-                    style={{
-                      background: model === "gemini-1.5-flash" ? "var(--accent-primary)" : "rgba(255,255,255,0.06)",
-                      border: "1px solid var(--border-color)",
-                      color: "#ffffff",
-                      padding: "0.3rem 0.6rem",
-                      borderRadius: "6px",
-                      fontSize: "0.75rem",
-                      cursor: "pointer"
-                    }}
-                  >
-                    gemini-1.5-flash
-                  </button>
-                </>
-              ) : (
-                <button
-                  type="button"
-                  onClick={() => setModel("deepseek-chat")}
-                  style={{
-                    background: model === "deepseek-chat" ? "var(--accent-primary)" : "rgba(255,255,255,0.06)",
-                    border: "1px solid var(--border-color)",
-                    color: "#ffffff",
-                    padding: "0.3rem 0.6rem",
-                    borderRadius: "6px",
-                    fontSize: "0.75rem",
-                    cursor: "pointer"
-                  }}
-                >
-                  deepseek-chat
-                </button>
-              )}
-            </div>
-            <input
-              type="text"
-              placeholder={provider === "gemini" ? "gemini-2.5-flash" : "deepseek-chat"}
-              value={model}
-              onChange={(e) => setModel(e.target.value)}
-              style={{
-                width: "100%",
-                background: "rgba(0,0,0,0.5)",
-                border: "1px solid var(--border-color)",
-                color: "#ffffff",
-                padding: "0.6rem 0.8rem",
-                borderRadius: "8px",
-                fontSize: "0.9rem"
-              }}
+            <ModelComboBox
+              provider={provider}
+              apiKey={apiKey}
+              selectedModel={model}
+              onSelectModel={(newModel) => setModel(newModel)}
             />
           </div>
 
+          {/* API Key Input and Action Buttons */}
           <div>
-            <label style={{ display: "block", fontSize: "0.8rem", color: "var(--text-muted)", marginBottom: "0.3rem", fontWeight: "600" }}>
-              API Key ({provider === "gemini" ? "Google AI Studio Key" : "DeepSeek Platform Key"})
+            <label style={{ display: "block", fontSize: "0.8rem", color: "var(--text-muted)", marginBottom: "0.35rem", fontWeight: "600" }}>
+              {currentInfo.label}
             </label>
             <div style={{ display: "flex", gap: "0.5rem", flexWrap: "wrap" }}>
               <input
                 type="password"
-                placeholder={provider === "gemini" ? "AIzaSy..." : "sk-..."}
+                placeholder={currentInfo.keyPlaceholder}
                 value={apiKey}
                 onChange={(e) => setApiKey(e.target.value)}
                 style={{
@@ -273,19 +251,20 @@ export const SettingsState: React.FC<SettingsStateProps> = ({
                   background: "rgba(0,0,0,0.5)",
                   border: "1px solid var(--border-color)",
                   color: "#ffffff",
-                  padding: "0.6rem 0.8rem",
+                  padding: "0.65rem 0.85rem",
                   borderRadius: "8px",
                   fontSize: "0.9rem"
                 }}
               />
               <button
+                type="button"
                 onClick={handleTestConnection}
                 disabled={testStatus.testing || !apiKey.trim()}
                 style={{
                   background: "rgba(255, 255, 255, 0.08)",
                   border: "1px solid var(--border-color)",
                   color: "#ffffff",
-                  padding: "0.6rem 1rem",
+                  padding: "0.65rem 1rem",
                   borderRadius: "8px",
                   fontWeight: "600",
                   fontSize: "0.85rem",
@@ -296,12 +275,13 @@ export const SettingsState: React.FC<SettingsStateProps> = ({
                 {testStatus.testing ? "Testing..." : "⚡ Test Connection"}
               </button>
               <button
+                type="button"
                 onClick={handleSaveLlm}
                 style={{
                   background: "var(--accent-primary)",
                   border: "none",
                   color: "#ffffff",
-                  padding: "0.6rem 1.25rem",
+                  padding: "0.65rem 1.25rem",
                   borderRadius: "8px",
                   fontWeight: "700",
                   fontSize: "0.85rem",
@@ -313,6 +293,7 @@ export const SettingsState: React.FC<SettingsStateProps> = ({
             </div>
           </div>
 
+          {/* Test Status Banner */}
           {testStatus.result && (
             <div style={{
               background: testStatus.result.ok ? "rgba(16, 185, 129, 0.15)" : "rgba(239, 68, 68, 0.15)",
@@ -330,6 +311,7 @@ export const SettingsState: React.FC<SettingsStateProps> = ({
         </div>
       </div>
 
+      {/* Pedagogical & Audio Controls */}
       <div style={{ display: "grid", gap: "1.25rem" }}>
         
         {/* TTS Speed Slider */}

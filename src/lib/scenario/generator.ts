@@ -68,9 +68,21 @@ export async function generateScenario(params: GenerateScenarioParams): Promise<
 
   // If LLM returned valid JSON and passes validation
   if (parsed && typeof parsed === "object") {
-    const validation = validateScenario(parsed);
-    if (validation.valid) {
-      const scenario = ensureScenarioDefaults(parsed as Record<string, unknown>);
+    const rawCandidate =
+      (parsed as any).scenario && typeof (parsed as any).scenario === "object"
+        ? (parsed as any).scenario
+        : (parsed as Record<string, unknown>);
+
+    // If candidate does not have domain_tag, context_tag, or difficulty, populate from generation context
+    if (!rawCandidate.domain_tag) rawCandidate.domain_tag = context.domain.domain_label;
+    if (!rawCandidate.context_tag) rawCandidate.context_tag = context.context.label;
+    if (!rawCandidate.difficulty_level) rawCandidate.difficulty_level = context.cefr_level;
+    if (!rawCandidate.target_grammar_concepts) rawCandidate.target_grammar_concepts = context.target_grammar.map((g) => g.concept_label);
+    if (!rawCandidate.target_vocabulary) rawCandidate.target_vocabulary = context.target_vocab.map((v) => v.lemma_de);
+
+    const scenario = ensureScenarioDefaults(rawCandidate);
+    const validation = validateScenario(scenario);
+    if (validation.valid && scenario.dialogue_turns.length > 0) {
       await enrichWithTTS(scenario, params.monthPhase);
       return { scenario, fallbackUsed: false };
     } else {
@@ -95,7 +107,7 @@ async function enrichWithTTS(scenario: Scenario, monthPhase: number): Promise<vo
       const result = await generateTTSAudio(turn.text_de, ttsSpeed);
       turn.audio_file_ref = result.audioFileRef;
     } catch (error) {
-      console.error(`TTS failed for turn: ${turn.text_de}`, error);
+      // In non-TTS environments or if edge-tts not installed, gracefully keep turn text
       turn.audio_file_ref = null;
     }
   }

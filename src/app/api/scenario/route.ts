@@ -1,7 +1,7 @@
 import { NextResponse } from "next/server";
 import { generateScenario } from "@/lib/scenario/generator";
 import { VocabularyItem, GrammarConcept } from "@/lib/mastery/types";
-import { LLMProviderType } from "@/lib/scenario/llmClient";
+import { LLMProviderType, getDefaultEnvLLMConfig } from "@/lib/scenario/llmClient";
 
 export interface GenerateScenarioRequest {
   interest_domains: { domain_label: string; domain_weight: number; sub_topics: string[] }[];
@@ -22,8 +22,10 @@ export async function POST(request: Request) {
     const body = (await request.json()) as GenerateScenarioRequest;
     const { interest_domains, daily_contexts, review_queue, all_vocabulary, cognitive_load_index, month_phase, new_items_introduced_this_session, last_used_context, llm_provider, llm_api_key, llm_model } = body;
 
-    const provider = (llm_provider as "deepseek" | "gemini") || (process.env.LLM_PROVIDER as "deepseek" | "gemini") || "gemini";
-    const apiKey = llm_api_key || (provider === "gemini" ? process.env.GEMINI_API_KEY : process.env.DEEPSEEK_API_KEY) || process.env.GEMINI_API_KEY || process.env.DEEPSEEK_API_KEY || "";
+    const envConfig = getDefaultEnvLLMConfig();
+    const provider: LLMProviderType = llm_provider || envConfig.provider || "mistral";
+    const apiKey = llm_api_key || (provider === envConfig.provider ? envConfig.apiKey : "");
+    const model = llm_model || (provider === envConfig.provider ? envConfig.model : undefined);
 
     const result = await generateScenario({
       interestDomains: interest_domains,
@@ -37,7 +39,7 @@ export async function POST(request: Request) {
       llmConfig: {
         provider,
         apiKey,
-        model: llm_model,
+        model,
       },
     });
 
