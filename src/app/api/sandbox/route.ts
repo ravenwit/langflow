@@ -4,7 +4,9 @@ import {
   PRECONFIGURED_SANDBOX_SCENARIOS,
   SandboxScenarioPreset,
 } from "@/lib/sandbox/sandboxEngine";
-import { LLMConfig } from "@/lib/scenario/llmClient";
+import { LLMConfig, getDefaultEnvLLMConfig } from "@/lib/scenario/llmClient";
+
+export const dynamic = "force-dynamic";
 
 export async function POST(req: NextRequest) {
   try {
@@ -13,7 +15,13 @@ export async function POST(req: NextRequest) {
     const customPreset: SandboxScenarioPreset | undefined = body?.customPreset;
     const utterance = body?.utterance || "";
     const history = Array.isArray(body?.history) ? body.history : [];
-    const llmConfig: LLMConfig | undefined = body?.llmConfig;
+    const defaultEnv = getDefaultEnvLLMConfig();
+    const passedConfig: LLMConfig | undefined = body?.llmConfig || body?.llm_config;
+    const llmConfig: LLMConfig | undefined = passedConfig?.apiKey
+      ? passedConfig
+      : defaultEnv.apiKey
+        ? defaultEnv
+        : undefined;
 
     let selectedPreset = customPreset;
     if (!selectedPreset && presetId) {

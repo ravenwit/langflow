@@ -1,16 +1,21 @@
 import { NextResponse } from "next/server";
 import { fetchAvailableModels, LLMProviderType, getDefaultEnvLLMConfig } from "@/lib/scenario/llmClient";
 
+export const dynamic = "force-dynamic";
+
 export async function POST(request: Request) {
   try {
     const body = (await request.json().catch(() => ({}))) as {
       provider?: LLMProviderType;
+      llm_provider?: LLMProviderType;
       apiKey?: string;
+      api_key?: string;
+      llm_api_key?: string;
     };
 
     const envConfig = getDefaultEnvLLMConfig();
-    const provider = body.provider || envConfig.provider || "mistral";
-    const apiKey = body.apiKey || undefined;
+    const provider = body.provider || body.llm_provider || envConfig.provider || "mistral";
+    const apiKey = body.apiKey || body.api_key || body.llm_api_key || undefined;
 
     const result = await fetchAvailableModels(provider, apiKey);
 

@@ -54,9 +54,12 @@ export const ModelComboBox: React.FC<ModelComboBoxProps> = ({
     }
   };
 
-  // Re-fetch models when provider or apiKey changes
+  // Re-fetch models when provider or apiKey changes (debounced for apiKey typing)
   useEffect(() => {
-    fetchModels(provider, apiKey);
+    const timer = setTimeout(() => {
+      fetchModels(provider, apiKey);
+    }, apiKey ? 400 : 0);
+    return () => clearTimeout(timer);
   }, [provider, apiKey]);
 
   // Click outside to close dropdown

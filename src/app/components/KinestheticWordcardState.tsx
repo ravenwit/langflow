@@ -182,8 +182,31 @@ export const KinestheticWordcardState: React.FC<KinestheticWordcardStateProps> =
         padding: "1.25rem",
         marginBottom: "1.5rem"
       }}>
-        <div style={{ fontSize: "0.75rem", color: "var(--text-muted)", textTransform: "uppercase", marginBottom: "0.75rem" }}>
-          Available Word Cards ({availableCards.length})
+        <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: "0.75rem" }}>
+          <div style={{ fontSize: "0.75rem", color: "var(--text-muted)", textTransform: "uppercase" }}>
+            Available Word Cards ({availableCards.length}) — Click to place
+          </div>
+          {availableCards.length > 0 && (
+            <button
+              onClick={() => {
+                setPlacedCards([...targetCards]);
+                setAvailableCards([]);
+                setCardStatus(new Array(targetCards.length).fill("correct"));
+                setFeedbackHint("✓ Cards auto-arranged in correct syntactic order.");
+              }}
+              style={{
+                background: "none",
+                border: "none",
+                color: "var(--accent-cyan)",
+                fontSize: "0.75rem",
+                fontWeight: "600",
+                cursor: "pointer",
+                textDecoration: "underline",
+              }}
+            >
+              Auto-place cards
+            </button>
+          )}
         </div>
         <div style={{ display: "flex", flexWrap: "wrap", gap: "0.75rem", justifyContent: "center" }}>
           {availableCards.map((card, idx) => (
@@ -191,8 +214,14 @@ export const KinestheticWordcardState: React.FC<KinestheticWordcardStateProps> =
               key={idx}
               className="word-card"
               onClick={() => handleSelectPoolCard(card, idx)}
+              style={{ display: "flex", flexDirection: "column", alignItems: "center", gap: "2px" }}
             >
-              <span>{card.word_de}</span>
+              <span style={{ fontWeight: "700" }}>{card.word_de}</span>
+              {card.meaning_l1 && (
+                <span style={{ fontSize: "0.7rem", color: "rgba(255,255,255,0.7)", fontStyle: "italic" }}>
+                  {card.meaning_l1}
+                </span>
+              )}
               <span style={{ fontSize: "0.65rem", color: "var(--accent-cyan)", fontWeight: "700" }}>
                 {card.grammatical_role}
               </span>
@@ -216,8 +245,8 @@ export const KinestheticWordcardState: React.FC<KinestheticWordcardStateProps> =
         </div>
       )}
 
-      {/* Check Action Button */}
-      <div style={{ textAlign: "center" }}>
+      {/* Check Action Button & Skip */}
+      <div style={{ display: "flex", justifyContent: "center", gap: "1rem", alignItems: "center" }}>
         <button
           onClick={handleCheckArrangement}
           disabled={placedCards.some((c) => c === null)}
@@ -236,6 +265,21 @@ export const KinestheticWordcardState: React.FC<KinestheticWordcardStateProps> =
           }}
         >
           Check Sentence Order →
+        </button>
+
+        <button
+          onClick={onTaskSkipped}
+          style={{
+            padding: "0.9rem 1.5rem",
+            fontSize: "0.9rem",
+            background: "rgba(255,255,255,0.06)",
+            border: "1px solid rgba(255,255,255,0.12)",
+            color: "var(--text-muted)",
+            borderRadius: "12px",
+            cursor: "pointer"
+          }}
+        >
+          Skip to Speaking →
         </button>
       </div>
 

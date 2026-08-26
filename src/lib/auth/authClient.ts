@@ -36,13 +36,30 @@ function notifyListeners(session: AuthSession | null) {
   });
 }
 
+const GUEST_ID_KEY = "langflow_persistent_guest_id";
+
+export function getOrCreatePersistentGuestId(): string {
+  if (typeof window === "undefined") return "00000000-0000-4000-8000-000000000001";
+  try {
+    let id = localStorage.getItem(GUEST_ID_KEY);
+    if (!id) {
+      id = ensureUuid(generateUuid());
+      localStorage.setItem(GUEST_ID_KEY, id);
+    }
+    return ensureUuid(id);
+  } catch {
+    return "00000000-0000-4000-8000-000000000001";
+  }
+}
+
 export function createGuestUser(): AuthUser {
+  const guestId = getOrCreatePersistentGuestId();
   return {
-    id: ensureUuid(generateUuid()),
+    id: guestId,
     email: "guest@langflow.local",
     displayName: "Guest Explorer",
     isGuest: true,
-    createdAt: new Date().toISOString(),
+    createdAt: "2026-01-01T00:00:00.000Z",
     lastLoginAt: new Date().toISOString(),
   };
 }

@@ -222,20 +222,20 @@ describe("Security & Multi-Tenant Isolation Suite (vul_fix)", () => {
 
     // 4. Grammar Mastery Dimensions
     saveUserGrammar(tenant1, [
-      { id: "PERFEKT_HABEN", name: "Perfekt mit haben", category: "VERB_TENSES", cefr_level: "A2", description: "Past tense", score: 0.92 },
-      { id: "AKKUSATIV_OBJECT", name: "Akkusativ-Objekt", category: "CASE_DECLENSIONS", cefr_level: "A2", description: "Direct object", score: 0.88 },
-      { id: "DATIV_PREPOSITION", name: "Dativ-Präpositionen", category: "PREPOSITIONS", cefr_level: "A2", description: "Dative prepositions", score: 0.79 },
-      { id: "WEIL_SUBORDINATION", name: "Nebensätze mit weil", category: "SYNTAX", cefr_level: "A2", description: "Subordination", score: 0.65 },
-      { id: "MODAL_VERBEN", name: "Modalverben im Präsens", category: "VERB_TENSES", cefr_level: "A2", description: "Modal verbs", score: 0.85 },
-      { id: "ADJEKTIV_DEKLINATION", name: "Adjektivdeklination Typ 1", category: "DECLENSIONS", cefr_level: "A2", description: "Adjective endings", score: 0.70 },
+      { id: "PERFEKT_HABEN", name: "Perfekt mit haben", description: "Past tense", score: 0.92 },
+      { id: "AKKUSATIV_OBJECT", name: "Akkusativ-Objekt", description: "Direct object", score: 0.88 },
+      { id: "DATIV_PREPOSITION", name: "Dativ-Präpositionen", description: "Dative prepositions", score: 0.79 },
+      { id: "WEIL_SUBORDINATION", name: "Nebensätze mit weil", description: "Subordination", score: 0.65 },
+      { id: "MODAL_VERBEN", name: "Modalverben im Präsens", description: "Modal verbs", score: 0.85 },
+      { id: "ADJEKTIV_DEKLINATION", name: "Adjektivdeklination Typ 1", description: "Adjective endings", score: 0.70 },
     ]);
     saveUserGrammar(tenant2, [
-      { id: "PERFEKT_HABEN", name: "Perfekt mit haben", category: "VERB_TENSES", cefr_level: "A2", description: "Past tense", score: 0.45 },
-      { id: "AKKUSATIV_OBJECT", name: "Akkusativ-Objekt", category: "CASE_DECLENSIONS", cefr_level: "A2", description: "Direct object", score: 0.50 },
-      { id: "DATIV_PREPOSITION", name: "Dativ-Präpositionen", category: "PREPOSITIONS", cefr_level: "A2", description: "Dative prepositions", score: 0.40 },
-      { id: "WEIL_SUBORDINATION", name: "Nebensätze mit weil", category: "SYNTAX", cefr_level: "A2", description: "Subordination", score: 0.35 },
-      { id: "MODAL_VERBEN", name: "Modalverben im Präsens", category: "VERB_TENSES", cefr_level: "A2", description: "Modal verbs", score: 0.60 },
-      { id: "ADJEKTIV_DEKLINATION", name: "Adjektivdeklination Typ 1", category: "DECLENSIONS", cefr_level: "A2", description: "Adjective endings", score: 0.30 },
+      { id: "PERFEKT_HABEN", name: "Perfekt mit haben", description: "Past tense", score: 0.45 },
+      { id: "AKKUSATIV_OBJECT", name: "Akkusativ-Objekt", description: "Direct object", score: 0.50 },
+      { id: "DATIV_PREPOSITION", name: "Dativ-Präpositionen", description: "Dative prepositions", score: 0.40 },
+      { id: "WEIL_SUBORDINATION", name: "Nebensätze mit weil", description: "Subordination", score: 0.35 },
+      { id: "MODAL_VERBEN", name: "Modalverben im Präsens", description: "Modal verbs", score: 0.60 },
+      { id: "ADJEKTIV_DEKLINATION", name: "Adjektivdeklination Typ 1", description: "Adjective endings", score: 0.30 },
     ]);
 
     // 5. LLM Configurations & Secrets

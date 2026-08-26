@@ -1,13 +1,21 @@
 import { NextRequest, NextResponse } from "next/server";
 import { askTutorAsync, TutorChatMessage } from "@/lib/tutor/tutorClient";
-import { LLMConfig } from "@/lib/scenario/llmClient";
+import { LLMConfig, getDefaultEnvLLMConfig } from "@/lib/scenario/llmClient";
+
+export const dynamic = "force-dynamic";
 
 export async function POST(req: NextRequest) {
   try {
     const body = await req.json();
     const query = body?.query || body?.message || "";
     const history: TutorChatMessage[] = Array.isArray(body?.history) ? body.history : [];
-    const llmConfig: LLMConfig | undefined = body?.llmConfig;
+    const defaultEnv = getDefaultEnvLLMConfig();
+    const passedConfig: LLMConfig | undefined = body?.llmConfig || body?.llm_config;
+    const llmConfig: LLMConfig | undefined = passedConfig?.apiKey
+      ? passedConfig
+      : defaultEnv.apiKey
+        ? defaultEnv
+        : undefined;
 
     if (!query || typeof query !== "string") {
       return NextResponse.json(

@@ -1,7 +1,7 @@
 "use client";
 
 import React, { createContext, useContext, useState, useEffect } from "react";
-import { authClient, createGuestUser } from "./authClient";
+import { authClient, createGuestUser, getStoredSession } from "./authClient";
 import type { AuthUser, AuthSession, LoginCredentials, SignUpCredentials, AuthError } from "./types";
 import { migrateGuestDataToUser } from "@/lib/storage/userStorage";
 
@@ -20,11 +20,18 @@ const AuthContext = createContext<AuthContextType | undefined>(undefined);
 
 export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children }) => {
   const [session, setSession] = useState<AuthSession | null>(null);
-  const [user, setUser] = useState<AuthUser>(createGuestUser());
-  const [isLoading, setIsLoading] = useState(true);
+  const [user, setUser] = useState<AuthUser>(() => createGuestUser());
+  const [isLoading, setIsLoading] = useState(false);
 
   useEffect(() => {
     let isMounted = true;
+
+    // Restore stored session on client mount
+    const stored = getStoredSession();
+    if (stored && isMounted) {
+      setSession(stored);
+      setUser(stored.user);
+    }
 
     async function initAuth() {
       try {

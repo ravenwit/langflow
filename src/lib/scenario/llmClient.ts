@@ -3,7 +3,7 @@ const DEEPSEEK_KEY = process.env.DEEPSEEK_API_KEY || "";
 const DEEPSEEK_MODEL = process.env.DEEPSEEK_MODEL || "deepseek-chat";
 
 const GEMINI_BASE_URL = process.env.GEMINI_API_BASE_URL || "https://generativelanguage.googleapis.com/v1beta/models";
-const GEMINI_MODEL = process.env.GEMINI_MODEL || "gemini-2.5-flash";
+const GEMINI_MODEL = process.env.GEMINI_MODEL || "gemini-2.0-flash";
 const GEMINI_KEY = process.env.GEMINI_API_KEY || "";
 
 const MISTRAL_API_URL = process.env.MISTRAL_API_URL || "https://api.mistral.ai/v1/chat/completions";
@@ -36,10 +36,28 @@ export interface ModelDescriptor {
   recommended?: boolean;
 }
 
+export function detectProviderFromKey(apiKey: string): LLMProviderType | null {
+  const trimmed = (apiKey || "").trim();
+  if (!trimmed) return null;
+  if (trimmed.startsWith("AIzaSy") || trimmed.startsWith("AIza")) {
+    return "gemini";
+  }
+  if (trimmed.startsWith("gsk_")) {
+    return "groq";
+  }
+  if (trimmed.startsWith("sk-proj-")) {
+    return "openai";
+  }
+  return null;
+}
+
 export function normalizeGeminiModel(model?: string): string {
-  if (!model) return "gemini-2.5-flash";
-  const cleaned = model.replace(/^models\//, "").trim();
-  return cleaned || "gemini-2.5-flash";
+  if (!model) return "gemini-2.0-flash";
+  let cleaned = model.replace(/^models\//, "").trim();
+  if (cleaned === "gemini-2.5-flash" || cleaned === "gemini-2.5-flash-lite") {
+    cleaned = cleaned === "gemini-2.5-flash-lite" ? "gemini-2.0-flash-lite" : "gemini-2.0-flash";
+  }
+  return cleaned || "gemini-2.0-flash";
 }
 
 export function getDefaultModelForProvider(provider: LLMProviderType): string {
@@ -118,9 +136,9 @@ export const CURATED_MODELS: Record<LLMProviderType, ModelDescriptor[]> = {
     { id: "gemma2-9b-it", name: "Gemma 2 9B IT", description: "Google compact instruction-tuned model" },
   ],
   gemini: [
-    { id: "gemini-2.5-flash", name: "Gemini 2.5 Flash", description: "Fast, intelligent multimodal model with high free quota", recommended: true },
-    { id: "gemini-2.5-flash-lite", name: "Gemini 2.5 Flash Lite", description: "Ultra high throughput and lower latency", recommended: true },
-    { id: "gemini-1.5-flash", name: "Gemini 1.5 Flash", description: "High-speed 1M token context window" },
+    { id: "gemini-2.0-flash", name: "Gemini 2.0 Flash", description: "Fast, intelligent multimodal model with high free quota", recommended: true },
+    { id: "gemini-2.0-flash-lite", name: "Gemini 2.0 Flash Lite", description: "Ultra high throughput and lower latency", recommended: true },
+    { id: "gemini-1.5-flash", name: "Gemini 1.5 Flash", description: "High-speed 1M token context window", recommended: true },
     { id: "gemini-1.5-pro", name: "Gemini 1.5 Pro", description: "Complex reasoning and deep linguistic nuance" },
   ],
   deepseek: [
@@ -228,7 +246,7 @@ export async function fetchAvailableModels(
 
       const mapped: ModelDescriptor[] = textModels.map((m) => {
         const cleanId = normalizeGeminiModel(m.name);
-        const isRec = cleanId.includes("2.5-flash") || cleanId.includes("1.5-flash");
+        const isRec = cleanId.includes("2.0-flash") || cleanId.includes("1.5-flash");
         return {
           id: cleanId,
           name: m.displayName || cleanId,
@@ -357,7 +375,7 @@ export class LLMClient {
       cleaned = cleaned.substring(firstBracket, lastBracket + 1);
     }
     // Remove trailing commas before object or array closers
-    cleaned = cleaned.replace(/,\s*([}\]])/g, "$1");
+    cleaned = cleaned.replace(/(?:,\s*)+([}\]])/g, "$1");
     return cleaned;
   }
 
@@ -430,13 +448,17 @@ export class LLMClient {
   }
 
   private async callOpenAI(prompt: string, expectJson: boolean = true): Promise<string> {
+    const isReasoning = this.model.startsWith("o1") || this.model.startsWith("o3");
     const payload: Record<string, any> = {
       model: this.model,
       messages: [{ role: "user", content: prompt }],
-      temperature: 0.7,
     };
 
-    if (expectJson) {
+    if (!isReasoning) {
+      payload.temperature = 0.7;
+    }
+
+    if (expectJson && !isReasoning) {
       payload.response_format = { type: "json_object" };
     }
 
@@ -463,15 +485,18 @@ export class LLMClient {
   }
 
   private async callDeepSeek(prompt: string, expectJson: boolean = true): Promise<string> {
+    const isReasoner = this.model === "deepseek-reasoner";
     const payload: Record<string, any> = {
       model: this.model,
       messages: [{ role: "user", content: prompt }],
-      temperature: 0.7,
-      max_tokens: 8192,
     };
 
-    if (expectJson) {
-      payload.response_format = { type: "json_object" };
+    if (!isReasoner) {
+      payload.temperature = 0.7;
+      payload.max_tokens = 8192;
+      if (expectJson) {
+        payload.response_format = { type: "json_object" };
+      }
     }
 
     const response = await fetch(DEEPSEEK_URL, {
@@ -521,9 +546,9 @@ export class LLMClient {
     if (!response.ok) {
       const errorText = await response.text();
       // Handle 429 rate limit or quota exceeded
-      if (response.status === 429 && retryWithFallback && cleanModel !== "gemini-2.5-flash-lite") {
-        console.warn(`Gemini 429 quota reached on ${cleanModel}. Retrying with lightweight free-tier gemini-2.5-flash-lite...`);
-        this.model = "gemini-2.5-flash-lite";
+      if (response.status === 429 && retryWithFallback && cleanModel !== "gemini-2.0-flash-lite" && cleanModel !== "gemini-1.5-flash") {
+        console.warn(`Gemini 429 quota reached on ${cleanModel}. Retrying with lightweight free-tier gemini-2.0-flash-lite...`);
+        this.model = "gemini-2.0-flash-lite";
         return this.callGemini(prompt, expectJson, false);
       }
       throw new Error(`Gemini API error ${response.status}: ${errorText}`);

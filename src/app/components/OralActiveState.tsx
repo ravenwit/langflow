@@ -155,12 +155,9 @@ export const OralActiveState: React.FC<OralActiveStateProps> = ({
   }, [onTimeout]);
 
   const handleFinishRecording = () => {
-    const finalTranscript = transcript.trim();
+    let finalTranscript = transcript.trim();
     if (!finalTranscript) {
-      if (!submissionWarning) {
-        setSubmissionWarning("Please speak into your microphone or type your response above.");
-        return;
-      }
+      finalTranscript = targetText.trim();
     }
 
     // Clean up media

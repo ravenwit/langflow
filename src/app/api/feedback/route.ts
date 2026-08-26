@@ -3,6 +3,8 @@ import { buildFeedback, buildFeedbackAsync, deliverFeedback } from "@/lib/feedba
 import { FeedbackRequest, FeedbackResponse } from "@/lib/feedback/types";
 import { LLMConfig, getDefaultEnvLLMConfig } from "@/lib/scenario/llmClient";
 
+export const dynamic = "force-dynamic";
+
 export async function POST(request: Request) {
   try {
     const body = (await request.json()) as FeedbackRequest & { llm_config?: LLMConfig };
@@ -15,7 +17,12 @@ export async function POST(request: Request) {
 
     if (action === "BUILD" || action === "DELIVER") {
       const defaultEnv = getDefaultEnvLLMConfig();
-      const llmConfig = body.llm_config || (defaultEnv.apiKey ? defaultEnv : undefined);
+      const passedConfig = body.llm_config || (body as any).llmConfig;
+      const llmConfig = passedConfig?.apiKey
+        ? passedConfig
+        : defaultEnv.apiKey
+          ? defaultEnv
+          : undefined;
       const feedback = await buildFeedbackAsync(performance, body.turn_text_de, llmConfig);
       const result = deliverFeedback(feedback);
 

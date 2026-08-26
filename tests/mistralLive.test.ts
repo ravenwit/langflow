@@ -13,7 +13,7 @@ async function isNetworkReachable(): Promise<boolean> {
       headers: { Authorization: `Bearer ${MISTRAL_KEY}` },
       signal: AbortSignal.timeout(3000),
     });
-    return res.ok || res.status === 401;
+    return res.ok;
   } catch {
     return false;
   }
@@ -83,11 +83,11 @@ describe("Live Mistral AI Integration Verification", () => {
       text_de: "Ich habe das Modell heute optimiert.",
       text_l1: "I optimized the model today.",
       annotated_parts: [
-        { text: "Ich", grammatical_role: "SUBJ" },
-        { text: "habe", grammatical_role: "VERB" },
-        { text: "das Modell", grammatical_role: "AKK-OBJ" },
-        { text: "heute", grammatical_role: "ADV" },
-        { text: "optimiert", grammatical_role: "VERB-PART" },
+        { text: "Ich", grammatical_role: "SUBJ", concept_ids: [] },
+        { text: "habe", grammatical_role: "VERB", concept_ids: [] },
+        { text: "das Modell", grammatical_role: "AKK-OBJ", concept_ids: [] },
+        { text: "heute", grammatical_role: "ADV", concept_ids: [] },
+        { text: "optimiert", grammatical_role: "VERB-PART", concept_ids: [] },
       ],
     };
 
@@ -111,6 +111,7 @@ describe("Live Mistral AI Integration Verification", () => {
     const online = await isNetworkReachable();
     const feedbackResult = await buildFeedbackAsync(
       {
+        turn_id: "turn-1",
         response_latency_ms: 2200,
         errors_detected: [
           {
@@ -122,7 +123,10 @@ describe("Live Mistral AI Integration Verification", () => {
           },
         ],
         lexical_score: 0.9,
-      },
+        l1_insertions: [],
+        completion_method: "ORAL",
+        scaffolding_used: false,
+      } as any,
       "Ich habe das Modell optimiert.",
       {
         provider: "mistral",
@@ -132,7 +136,7 @@ describe("Live Mistral AI Integration Verification", () => {
     );
 
     expect(feedbackResult.grammar_correction).toBeDefined();
-    expect(feedbackResult.grammar_correction.length).toBeGreaterThan(0);
+    expect(feedbackResult.grammar_correction?.length).toBeGreaterThan(0);
     if (online) {
       expect(feedbackResult.is_llm_recast).toBe(true);
     }

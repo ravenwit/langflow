@@ -24,15 +24,15 @@ describe("LLM Providers & Architecture", () => {
     it("returns correct default models for all 5 providers", () => {
       expect(getDefaultModelForProvider("mistral")).toBe("mistral-small-latest");
       expect(getDefaultModelForProvider("groq")).toBe("llama-3.3-70b-versatile");
-      expect(getDefaultModelForProvider("gemini")).toBe("gemini-2.5-flash");
+      expect(getDefaultModelForProvider("gemini")).toBe("gemini-2.0-flash");
       expect(getDefaultModelForProvider("deepseek")).toBe("deepseek-chat");
       expect(getDefaultModelForProvider("openai")).toBe("gpt-4o-mini");
     });
 
     it("normalizes Gemini model identifiers", () => {
-      expect(normalizeGeminiModel("models/gemini-2.5-flash")).toBe("gemini-2.5-flash");
+      expect(normalizeGeminiModel("models/gemini-2.0-flash")).toBe("gemini-2.0-flash");
       expect(normalizeGeminiModel("gemini-1.5-flash")).toBe("gemini-1.5-flash");
-      expect(normalizeGeminiModel(undefined)).toBe("gemini-2.5-flash");
+      expect(normalizeGeminiModel(undefined)).toBe("gemini-2.0-flash");
     });
 
     it("extracts environment configuration safely", () => {

@@ -1,7 +1,8 @@
 import type { UserProfile } from "@/lib/mastery/types";
 import type { ScaffoldingConfig } from "@/lib/scenario/types";
 import type { FlashcardItem, GrammarDimension } from "@/lib/flashcards/types";
-import type { LLMConfig } from "@/lib/scenario/llmClient";
+import type { LLMConfig, LLMProviderType } from "@/lib/scenario/llmClient";
+import { getDefaultModelForProvider } from "@/lib/scenario/llmClient";
 import { DEFAULT_FLASHCARDS, DEFAULT_GRAMMAR_DIMENSIONS, calculateRetrievability } from "@/lib/flashcards/scheduler";
 import { ensureUuid } from "@/lib/utils/uuid";
 
@@ -37,6 +38,37 @@ export const DEFAULT_USER_PROFILE = (userId: string): UserProfile => ({
   },
   cefr_sub_level: "A2.2",
 });
+
+const GLOBAL_PROFILE_KEY = "langflow_global_user_profile";
+const GLOBAL_VAULT_KEY = "langflow_global_llm_vault";
+
+export interface MultiProviderVault {
+  activeProvider: LLMProviderType;
+  keys: Record<LLMProviderType, string>;
+  models: Record<LLMProviderType, string>;
+}
+
+export function createDefaultLlmVault(): MultiProviderVault {
+  return {
+    activeProvider: "mistral",
+    keys: {
+      mistral: "",
+      groq: "",
+      gemini: "",
+      deepseek: "",
+      openai: "",
+    },
+    models: {
+      mistral: "mistral-small-latest",
+      groq: "llama-3.3-70b-versatile",
+      gemini: "gemini-2.0-flash",
+      deepseek: "deepseek-chat",
+      openai: "gpt-4o-mini",
+    },
+  };
+}
+
+export const DEFAULT_LLM_VAULT: MultiProviderVault = createDefaultLlmVault();
 
 function getStorageKey(userId: string, key: string): string {
   const safeId = ensureUuid(userId);
@@ -78,7 +110,9 @@ export function saveUserProfile(userId: string, profile: Partial<UserProfile>): 
       );
     }
 
-    localStorage.setItem(key, JSON.stringify(merged));
+    const serialized = JSON.stringify(merged);
+    localStorage.setItem(key, serialized);
+    localStorage.setItem(GLOBAL_PROFILE_KEY, serialized);
   } catch (e) {
     console.warn(`Failed to save user profile for ${userId}:`, e);
   }
@@ -88,7 +122,7 @@ export function loadUserProfile(userId: string): UserProfile {
   if (typeof window === "undefined") return DEFAULT_USER_PROFILE(userId);
   try {
     const key = getStorageKey(userId, "profile");
-    const raw = localStorage.getItem(key);
+    const raw = localStorage.getItem(key) || localStorage.getItem(GLOBAL_PROFILE_KEY);
     if (!raw) return DEFAULT_USER_PROFILE(userId);
 
     const parsed = JSON.parse(raw);
@@ -234,13 +268,113 @@ export function loadUserGrammar(userId: string): GrammarDimension[] {
 }
 
 // -------------------------------------------------------------
-// 5. User LLM Config Persistence
+// 5. User LLM Multi-Provider Vault & Config Persistence
 // -------------------------------------------------------------
+function isGuestOrLocalUser(userId: string): boolean {
+  if (!userId || userId === "default" || userId === "guest" || userId.startsWith("guest_") || userId.startsWith("00000000-0000-0000-0000-000000000001")) {
+    return true;
+  }
+  return false;
+}
+
+export function saveUserLlmVault(userId: string, vault: MultiProviderVault): void {
+  if (typeof window === "undefined") return;
+  try {
+    const key = getStorageKey(userId, "llm_vault");
+    const sanitized: MultiProviderVault = {
+      activeProvider: vault.activeProvider || "mistral",
+      keys: {
+        mistral: vault.keys?.mistral?.trim() || "",
+        groq: vault.keys?.groq?.trim() || "",
+        gemini: vault.keys?.gemini?.trim() || "",
+        deepseek: vault.keys?.deepseek?.trim() || "",
+        openai: vault.keys?.openai?.trim() || "",
+      },
+      models: {
+        mistral: vault.models?.mistral?.trim() || getDefaultModelForProvider("mistral"),
+        groq: vault.models?.groq?.trim() || getDefaultModelForProvider("groq"),
+        gemini: vault.models?.gemini?.trim() || getDefaultModelForProvider("gemini"),
+        deepseek: vault.models?.deepseek?.trim() || getDefaultModelForProvider("deepseek"),
+        openai: vault.models?.openai?.trim() || getDefaultModelForProvider("openai"),
+      },
+    };
+
+    const serialized = JSON.stringify(sanitized);
+    localStorage.setItem(key, serialized);
+    if (isGuestOrLocalUser(userId)) {
+      localStorage.setItem(GLOBAL_VAULT_KEY, serialized);
+    }
+
+    // Also sync active config
+    const activeConfig: LLMConfig = {
+      provider: sanitized.activeProvider,
+      apiKey: sanitized.keys[sanitized.activeProvider] || "",
+      model: sanitized.models[sanitized.activeProvider] || getDefaultModelForProvider(sanitized.activeProvider),
+    };
+    localStorage.setItem(getStorageKey(userId, "llm_config"), JSON.stringify(activeConfig));
+  } catch (e) {
+    console.warn(`Failed to save LLM vault for ${userId}:`, e);
+  }
+}
+
+export function loadUserLlmVault(userId: string): MultiProviderVault {
+  if (typeof window === "undefined") return createDefaultLlmVault();
+  try {
+    const key = getStorageKey(userId, "llm_vault");
+    let raw = localStorage.getItem(key);
+    if (!raw && isGuestOrLocalUser(userId)) {
+      raw = localStorage.getItem(GLOBAL_VAULT_KEY);
+    }
+
+    if (raw) {
+      const parsed = JSON.parse(raw);
+      if (parsed && typeof parsed === "object") {
+        const fallback = createDefaultLlmVault();
+        return {
+          activeProvider: parsed.activeProvider || "mistral",
+          keys: {
+            ...fallback.keys,
+            ...(parsed.keys || {}),
+          },
+          models: {
+            ...fallback.models,
+            ...(parsed.models || {}),
+          },
+        };
+      }
+    }
+
+    // Fallback: check legacy single LLMConfig
+    const legacyRaw = localStorage.getItem(getStorageKey(userId, "llm_config"));
+    if (legacyRaw) {
+      const legacy = JSON.parse(legacyRaw) as LLMConfig;
+      if (legacy && legacy.provider) {
+        const vault = createDefaultLlmVault();
+        vault.activeProvider = legacy.provider;
+        if (legacy.apiKey) vault.keys[legacy.provider] = legacy.apiKey;
+        if (legacy.model) vault.models[legacy.provider] = legacy.model;
+        return vault;
+      }
+    }
+
+    return createDefaultLlmVault();
+  } catch {
+    return createDefaultLlmVault();
+  }
+}
+
 export function saveUserLlmConfig(userId: string, config: LLMConfig): void {
   if (typeof window === "undefined") return;
   try {
-    const key = getStorageKey(userId, "llm_config");
-    localStorage.setItem(key, JSON.stringify(config));
+    const vault = loadUserLlmVault(userId);
+    vault.activeProvider = config.provider;
+    if (config.apiKey !== undefined) {
+      vault.keys[config.provider] = config.apiKey.trim();
+    }
+    if (config.model) {
+      vault.models[config.provider] = config.model.trim();
+    }
+    saveUserLlmVault(userId, vault);
   } catch (e) {
     console.warn(`Failed to save LLM config for ${userId}:`, e);
   }
@@ -251,10 +385,11 @@ export function loadUserLlmConfig(userId: string): LLMConfig {
     return { provider: "mistral", apiKey: "", model: "mistral-small-latest" };
   }
   try {
-    const key = getStorageKey(userId, "llm_config");
-    const raw = localStorage.getItem(key);
-    if (!raw) return { provider: "mistral", apiKey: "", model: "mistral-small-latest" };
-    return JSON.parse(raw);
+    const vault = loadUserLlmVault(userId);
+    const activeProvider = vault.activeProvider || "mistral";
+    const apiKey = vault.keys[activeProvider] || "";
+    const model = vault.models[activeProvider] || getDefaultModelForProvider(activeProvider);
+    return { provider: activeProvider, apiKey, model };
   } catch {
     return { provider: "mistral", apiKey: "", model: "mistral-small-latest" };
   }

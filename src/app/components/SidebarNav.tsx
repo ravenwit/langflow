@@ -230,7 +230,7 @@ export function SidebarNav({
               }}
             >
               <span>⚡</span>
-              <span style={{ overflow: "hidden", textOverflow: "ellipsis" }}>
+              <span suppressHydrationWarning style={{ overflow: "hidden", textOverflow: "ellipsis" }}>
                 {llmConfig.provider.toUpperCase()}: {llmConfig.model}
               </span>
             </div>

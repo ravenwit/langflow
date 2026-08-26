@@ -3,10 +3,11 @@
 import React, { useState } from "react";
 import type { ScaffoldingConfig } from "@/lib/scenario/types";
 import type { LLMConfig, LLMProviderType } from "@/lib/scenario/llmClient";
-import { getDefaultModelForProvider } from "@/lib/scenario/llmClient";
+import { getDefaultModelForProvider, detectProviderFromKey } from "@/lib/scenario/llmClient";
 import { ModelComboBox } from "./ModelComboBox";
 import { useAuth } from "@/lib/auth/AuthContext";
 import { AuthModal } from "./AuthModal";
+import { loadUserLlmVault, saveUserLlmVault, type MultiProviderVault, DEFAULT_LLM_VAULT } from "@/lib/storage/userStorage";
 
 export const DEFAULT_DACH_TOPIC_FALLBACKS = [
   "City Navigation & Public Transit",
@@ -47,20 +48,30 @@ export const SettingsState: React.FC<SettingsStateProps> = ({
 }) => {
   const { user, isGuest, signOut } = useAuth();
   const [showAuthModal, setShowAuthModal] = useState(false);
-  const [provider, setProvider] = useState<LLMProviderType>(llmConfig.provider || "mistral");
-  const [apiKey, setApiKey] = useState<string>(llmConfig.apiKey || "");
+  
+  const [vault, setVault] = useState<MultiProviderVault>(() => loadUserLlmVault(user.id));
+  const [provider, setProvider] = useState<LLMProviderType>(
+    llmConfig.provider || vault.activeProvider || "mistral"
+  );
+  const [apiKey, setApiKey] = useState<string>(
+    vault.keys[provider] || llmConfig.apiKey || ""
+  );
   const [model, setModel] = useState<string>(
-    llmConfig.model || getDefaultModelForProvider(llmConfig.provider || "mistral")
+    vault.models[provider] || llmConfig.model || getDefaultModelForProvider(provider)
   );
   const [savedBanner, setSavedBanner] = useState<string | null>(null);
   const [testStatus, setTestStatus] = useState<{ testing: boolean; result?: { ok: boolean; message: string; latencyMs?: number } }>({ testing: false });
 
   // Sync state if llmConfig or interestAnchors prop changes
   React.useEffect(() => {
-    if (llmConfig.provider) setProvider(llmConfig.provider);
-    if (llmConfig.apiKey !== undefined) setApiKey(llmConfig.apiKey);
-    if (llmConfig.model) setModel(llmConfig.model);
-  }, [llmConfig.provider, llmConfig.apiKey, llmConfig.model]);
+    const loadedVault = loadUserLlmVault(user.id);
+    setVault(loadedVault);
+    if (llmConfig.provider) {
+      setProvider(llmConfig.provider);
+      setApiKey(loadedVault.keys[llmConfig.provider] || llmConfig.apiKey || "");
+      setModel(loadedVault.models[llmConfig.provider] || llmConfig.model || getDefaultModelForProvider(llmConfig.provider));
+    }
+  }, [user.id, llmConfig.provider, llmConfig.apiKey, llmConfig.model]);
 
   React.useEffect(() => {
     if (interestAnchors && interestAnchors.length > 0) {
@@ -98,31 +109,136 @@ export const SettingsState: React.FC<SettingsStateProps> = ({
   };
 
   const handleProviderChange = (newProvider: LLMProviderType) => {
+    const updatedVault: MultiProviderVault = {
+      ...vault,
+      activeProvider: newProvider,
+    };
+    setVault(updatedVault);
     setProvider(newProvider);
-    setModel(getDefaultModelForProvider(newProvider));
+    const existingKey = updatedVault.keys[newProvider] || "";
+    const existingModel = updatedVault.models[newProvider] || getDefaultModelForProvider(newProvider);
+    setApiKey(existingKey);
+    setModel(existingModel);
     setTestStatus({ testing: false });
+    saveUserLlmVault(user.id, updatedVault);
+
+    if (onUpdateLlmConfig) {
+      onUpdateLlmConfig({
+        provider: newProvider,
+        apiKey: existingKey,
+        model: existingModel,
+      });
+    }
+  };
+
+  const handleApiKeyChange = (val: string) => {
+    setApiKey(val);
+    const detected = detectProviderFromKey(val);
+    const activeProv = detected || provider;
+    
+    if (detected && detected !== provider) {
+      setProvider(detected);
+    }
+
+    const updatedVault: MultiProviderVault = {
+      ...vault,
+      activeProvider: activeProv,
+      keys: {
+        ...vault.keys,
+        [activeProv]: val.trim(),
+      },
+    };
+    setVault(updatedVault);
+    saveUserLlmVault(user.id, updatedVault);
+
+    if (onUpdateLlmConfig) {
+      onUpdateLlmConfig({
+        provider: activeProv,
+        apiKey: val.trim(),
+        model: updatedVault.models[activeProv] || getDefaultModelForProvider(activeProv),
+      });
+    }
+  };
+
+  const handleModelChange = (newModel: string) => {
+    setModel(newModel);
+    const updatedVault: MultiProviderVault = {
+      ...vault,
+      models: {
+        ...vault.models,
+        [provider]: newModel,
+      },
+    };
+    setVault(updatedVault);
+    saveUserLlmVault(user.id, updatedVault);
+
+    if (onUpdateLlmConfig) {
+      onUpdateLlmConfig({
+        provider,
+        apiKey: apiKey.trim(),
+        model: newModel,
+      });
+    }
   };
 
   const handleSaveLlm = () => {
+    const trimmedKey = apiKey.trim();
+    const trimmedModel = model.trim() || getDefaultModelForProvider(provider);
+    const updatedVault: MultiProviderVault = {
+      ...vault,
+      activeProvider: provider,
+      keys: {
+        ...vault.keys,
+        [provider]: trimmedKey,
+      },
+      models: {
+        ...vault.models,
+        [provider]: trimmedModel,
+      },
+    };
+    setVault(updatedVault);
+    saveUserLlmVault(user.id, updatedVault);
+
     if (onUpdateLlmConfig) {
-      onUpdateLlmConfig({ provider, apiKey: apiKey.trim(), model: model.trim() });
+      onUpdateLlmConfig({ provider, apiKey: trimmedKey, model: trimmedModel });
     }
-    setSavedBanner(`LLM configuration saved (${provider} / ${model.trim()}). Regenerating dynamic scenario...`);
+    setSavedBanner(`LLM configuration saved (${provider.toUpperCase()} / ${trimmedModel}). Live AI scenario pipeline active!`);
     setTimeout(() => setSavedBanner(null), 4000);
   };
 
   const handleTestConnection = async () => {
+    const trimmedKey = apiKey.trim();
+    const trimmedModel = model.trim() || getDefaultModelForProvider(provider);
+    if (!trimmedKey) {
+      setTestStatus({ testing: false, result: { ok: false, message: "Please enter an API key first." } });
+      return;
+    }
     setTestStatus({ testing: true });
     try {
       const res = await fetch("/api/health/llm", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
-          llm_config: { provider, apiKey: apiKey.trim(), model: model.trim() },
+          llm_config: { provider, apiKey: trimmedKey, model: trimmedModel },
         }),
       });
       const data = await res.json();
       setTestStatus({ testing: false, result: data });
+
+      // If test passes, automatically persist key to vault
+      if (data.ok) {
+        const updatedVault: MultiProviderVault = {
+          ...vault,
+          activeProvider: provider,
+          keys: { ...vault.keys, [provider]: trimmedKey },
+          models: { ...vault.models, [provider]: trimmedModel },
+        };
+        setVault(updatedVault);
+        saveUserLlmVault(user.id, updatedVault);
+        if (onUpdateLlmConfig) {
+          onUpdateLlmConfig({ provider, apiKey: trimmedKey, model: trimmedModel });
+        }
+      }
     } catch (err: any) {
       setTestStatus({ testing: false, result: { ok: false, message: err?.message || "Connection failed" } });
     }
@@ -150,7 +266,7 @@ export const SettingsState: React.FC<SettingsStateProps> = ({
         };
       case "gemini":
         return {
-          name: "Google Gemini (gemini-2.5-flash)",
+          name: "Google Gemini (gemini-2.0-flash, gemini-1.5-flash)",
           keyPlaceholder: "AIzaSy... or your Gemini API key",
           label: "Google AI Studio API Key",
           badge: "GOOGLE GEMINI",
@@ -497,11 +613,47 @@ export const SettingsState: React.FC<SettingsStateProps> = ({
         </p>
 
         <div style={{ display: "grid", gap: "1.25rem" }}>
-          {/* Provider Selection */}
+          {/* Provider Selection with Key Status Indicators */}
           <div>
-            <label style={{ display: "block", fontSize: "0.8rem", color: "#9CA3AF", marginBottom: "0.35rem", fontWeight: "600" }}>
-              LLM Provider Engine
-            </label>
+            <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: "0.45rem" }}>
+              <label style={{ fontSize: "0.8rem", color: "#9CA3AF", fontWeight: "600" }}>
+                LLM Provider Engine
+              </label>
+              <div style={{ display: "flex", gap: "0.35rem", flexWrap: "wrap" }}>
+                {(["mistral", "groq", "gemini", "deepseek", "openai"] as const).map((prov) => {
+                  const hasKey = Boolean(vault.keys[prov]?.trim());
+                  const isCur = prov === provider;
+                  return (
+                    <button
+                      key={prov}
+                      type="button"
+                      onClick={() => handleProviderChange(prov)}
+                      style={{
+                        background: isCur
+                          ? "rgba(99, 102, 241, 0.3)"
+                          : hasKey
+                          ? "rgba(16, 185, 129, 0.15)"
+                          : "rgba(255, 255, 255, 0.04)",
+                        border: isCur
+                          ? "1px solid #6366F1"
+                          : hasKey
+                          ? "1px solid rgba(16, 185, 129, 0.4)"
+                          : "1px solid rgba(255, 255, 255, 0.08)",
+                        color: isCur ? "#A5B4FC" : hasKey ? "#6EE7B7" : "#9CA3AF",
+                        padding: "0.15rem 0.45rem",
+                        borderRadius: "6px",
+                        fontSize: "0.7rem",
+                        fontWeight: "700",
+                        cursor: "pointer",
+                      }}
+                    >
+                      {prov.toUpperCase()} {hasKey ? "✓" : ""}
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
+
             <select
               value={provider}
               onChange={(e) => handleProviderChange(e.target.value as LLMProviderType)}
@@ -518,7 +670,7 @@ export const SettingsState: React.FC<SettingsStateProps> = ({
             >
               <option value="mistral">Mistral AI (Recommended: mistral-small-latest, mistral-large-latest)</option>
               <option value="groq">Groq (Ultra Low Latency: llama-3.3-70b, llama-3.1-8b)</option>
-              <option value="gemini">Google Gemini (gemini-2.5-flash, gemini-2.5-flash-lite)</option>
+              <option value="gemini">Google Gemini (gemini-2.0-flash, gemini-1.5-flash)</option>
               <option value="deepseek">DeepSeek AI (deepseek-chat, deepseek-reasoner)</option>
               <option value="openai">OpenAI (GPT-4o, GPT-4o Mini)</option>
             </select>
@@ -533,7 +685,7 @@ export const SettingsState: React.FC<SettingsStateProps> = ({
               provider={provider}
               apiKey={apiKey}
               selectedModel={model}
-              onSelectModel={(newModel) => setModel(newModel)}
+              onSelectModel={(newModel) => handleModelChange(newModel)}
             />
           </div>
 
@@ -547,7 +699,7 @@ export const SettingsState: React.FC<SettingsStateProps> = ({
                 type="password"
                 placeholder={currentInfo.keyPlaceholder}
                 value={apiKey}
-                onChange={(e) => setApiKey(e.target.value)}
+                onChange={(e) => handleApiKeyChange(e.target.value)}
                 style={{
                   flex: "1 1 240px",
                   background: "rgba(0,0,0,0.5)",

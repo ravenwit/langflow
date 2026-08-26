@@ -102,6 +102,30 @@ function LangFlowApp() {
     setGrammarDimensions(loadedGrammar);
     setLlmConfig(loadedLlm);
 
+    // If a valid LLM key is configured, dynamically generate live scenario on load
+    if (loadedLlm.apiKey?.trim()) {
+      apiClient
+        .generateScenario({
+          interest_domains: loadedProfile.interest_domains || [],
+          daily_contexts: loadedProfile.daily_contexts || [],
+          review_queue: [],
+          all_vocabulary: [],
+          cognitive_load_index: 0.2,
+          month_phase: loadedProfile.cognitive_profile?.current_month_phase || 1,
+          new_items_introduced_this_session: 0,
+          llm_provider: loadedLlm.provider,
+          llm_api_key: loadedLlm.apiKey.trim(),
+          llm_model: loadedLlm.model?.trim(),
+        })
+        .then((res) => {
+          if (isCurrent && res.success && res.data?.scenario) {
+            setScenario(res.data.scenario);
+            setFallbackUsed(res.data.fallback_used);
+          }
+        })
+        .catch(() => {});
+    }
+
     // Background sync from remote Supabase if online
     apiClient.fetchUserProfile(uid).then((res) => {
       if (isCurrent && res.success && res.data?.found && res.data.profile) {
@@ -188,7 +212,8 @@ function LangFlowApp() {
     }
   };
 
-  const handleStartNextSession = async () => {
+  const handleStartNextSession = async (configOverride?: LLMConfig) => {
+    const activeConfig = configOverride || llmConfig;
     try {
       const res = await apiClient.generateScenario({
         interest_domains: userProfile.interest_domains || [],
@@ -198,9 +223,10 @@ function LangFlowApp() {
         cognitive_load_index: 0.2,
         month_phase: userProfile.cognitive_profile?.current_month_phase || 1,
         new_items_introduced_this_session: 0,
-        llm_provider: llmConfig.provider,
-        llm_api_key: llmConfig.apiKey,
-        llm_model: llmConfig.model,
+        llm_provider: activeConfig.provider,
+        llm_api_key: activeConfig.apiKey?.trim() || "",
+        llm_model: activeConfig.model?.trim(),
+        llm_config: activeConfig.apiKey?.trim() ? activeConfig : undefined,
       });
 
       if (res.success && res.data?.scenario) {
@@ -215,9 +241,32 @@ function LangFlowApp() {
     setCurrentState("SESSION_PREVIEW");
   };
 
-  const handleUpdateLlmConfig = (newConfig: LLMConfig) => {
+  const handleUpdateLlmConfig = async (newConfig: LLMConfig) => {
     setLlmConfig(newConfig);
     saveUserLlmConfig(user.id, newConfig);
+    if (newConfig.apiKey?.trim()) {
+      try {
+        const res = await apiClient.generateScenario({
+          interest_domains: userProfile.interest_domains || [],
+          daily_contexts: userProfile.daily_contexts || [],
+          review_queue: [],
+          all_vocabulary: [],
+          cognitive_load_index: 0.2,
+          month_phase: userProfile.cognitive_profile?.current_month_phase || 1,
+          new_items_introduced_this_session: 0,
+          llm_provider: newConfig.provider,
+          llm_api_key: newConfig.apiKey.trim(),
+          llm_model: newConfig.model?.trim(),
+          llm_config: newConfig,
+        });
+        if (res.success && res.data?.scenario) {
+          setScenario(res.data.scenario);
+          setFallbackUsed(res.data.fallback_used);
+        }
+      } catch (err) {
+        console.warn("Failed to generate scenario after updating LLM config:", err);
+      }
+    }
   };
 
   const handleUpdateInterestAnchors = (newAnchors: string[]) => {
@@ -389,6 +438,8 @@ function LangFlowApp() {
             learningVocabCount={learningVocabCount}
             grammarDimensions={grammarDimensions}
             streakDays={streakDays}
+            flashcards={flashcards}
+            onUpdateInterestAnchors={handleUpdateInterestAnchors}
             onStartScenario={() => {
               setActiveNavTab("PRACTICE");
               setCurrentState("SESSION_PREVIEW");
@@ -504,7 +555,17 @@ function LangFlowApp() {
               <ComprehensionGateState
                 sentenceDe={activeTurn.text_de}
                 sentenceL1={scaffolding.show_l1_translation ? activeTurn.text_l1 : undefined}
-                onYes={() => dispatchEvent("USER_SELECTS_YES")}
+                onYes={() => {
+                  if (activeTurn.speaker === "AI_AGENT" && activeTurnIndex + 1 < scenario.dialogue_turns.length) {
+                    const nextTurn = scenario.dialogue_turns[activeTurnIndex + 1];
+                    if (nextTurn.speaker === "USER") {
+                      setActiveTurnIndex((prev) => prev + 1);
+                      setCurrentState("KINESTHETIC_WORDCARD");
+                      return;
+                    }
+                  }
+                  dispatchEvent("USER_SELECTS_YES");
+                }}
                 onReplay={() => dispatchEvent("USER_SELECTS_REPLAY")}
                 onExplain={() => dispatchEvent("USER_SELECTS_EXPLAIN")}
               />
@@ -513,7 +574,17 @@ function LangFlowApp() {
             {currentState === "ANALYTIC_BREAKDOWN" && (
               <AnalyticBreakdownState
                 turn={activeTurn}
-                onComplete={() => dispatchEvent("BREAKDOWN_COMPLETE")}
+                onComplete={() => {
+                  if (activeTurn.speaker === "AI_AGENT" && activeTurnIndex + 1 < scenario.dialogue_turns.length) {
+                    const nextTurn = scenario.dialogue_turns[activeTurnIndex + 1];
+                    if (nextTurn.speaker === "USER") {
+                      setActiveTurnIndex((prev) => prev + 1);
+                      setCurrentState("KINESTHETIC_WORDCARD");
+                      return;
+                    }
+                  }
+                  dispatchEvent("BREAKDOWN_COMPLETE");
+                }}
               />
             )}
 

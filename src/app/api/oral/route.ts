@@ -5,6 +5,8 @@ import { processOralOutput, processOralOutputAsync, buildOralPerformanceRecord }
 import { updateMasteryScores } from "@/lib/oral/masteryUpdate";
 import { LLMConfig, getDefaultEnvLLMConfig } from "@/lib/scenario/llmClient";
 
+export const dynamic = "force-dynamic";
+
 export interface OralRequest {
   action: "PREPARE" | "PROCESS";
   turn: DialogueTurn;
@@ -74,7 +76,12 @@ export async function POST(request: Request) {
       }
 
       const defaultEnv = getDefaultEnvLLMConfig();
-      const llmConfig = body.llm_config || (defaultEnv.apiKey ? defaultEnv : undefined);
+      const passedConfig = body.llm_config || (body as any).llmConfig;
+      const llmConfig = passedConfig?.apiKey
+        ? passedConfig
+        : defaultEnv.apiKey
+          ? defaultEnv
+          : undefined;
       const processingResult = await processOralOutputAsync(transcript, turn, llmConfig);
       const performanceRecord = buildOralPerformanceRecord(response_latency_ms, processingResult, "ORAL");
       const masteryUpdates = updateMasteryScores(turn, performanceRecord);

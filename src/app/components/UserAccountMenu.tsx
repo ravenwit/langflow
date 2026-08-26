@@ -1,16 +1,26 @@
 "use client";
 
-import React, { useState } from "react";
+import React, { useState, useEffect } from "react";
 import { useAuth } from "@/lib/auth/AuthContext";
 import { AuthModal } from "./AuthModal";
 
 export const UserAccountMenu: React.FC = () => {
   const { user, isGuest, signOut } = useAuth();
   const [showAuthModal, setShowAuthModal] = useState(false);
+  const [mounted, setMounted] = useState(false);
 
-  const initials = user.displayName
-    ? user.displayName.slice(0, 2).toUpperCase()
-    : user.email.slice(0, 2).toUpperCase();
+  useEffect(() => {
+    setMounted(true);
+  }, []);
+
+  const displayName = mounted ? (user.displayName || user.email) : "Guest Explorer";
+  const initials = mounted
+    ? (user.displayName
+      ? user.displayName.slice(0, 2).toUpperCase()
+      : user.email
+        ? user.email.slice(0, 2).toUpperCase()
+        : "GE")
+    : "GE";
 
   return (
     <>
@@ -29,6 +39,7 @@ export const UserAccountMenu: React.FC = () => {
       >
         <div style={{ display: "flex", alignItems: "center", gap: "0.6rem", overflow: "hidden" }}>
           <div
+            suppressHydrationWarning
             style={{
               width: "34px",
               height: "34px",
@@ -50,6 +61,7 @@ export const UserAccountMenu: React.FC = () => {
 
           <div style={{ display: "flex", flexDirection: "column", overflow: "hidden" }}>
             <div
+              suppressHydrationWarning
               style={{
                 color: "#F3F4F6",
                 fontWeight: "700",
@@ -59,7 +71,7 @@ export const UserAccountMenu: React.FC = () => {
                 textOverflow: "ellipsis",
               }}
             >
-              {user.displayName || user.email}
+              {displayName}
             </div>
             <div style={{ display: "flex", alignItems: "center", gap: "0.3rem" }}>
               <span
@@ -71,7 +83,7 @@ export const UserAccountMenu: React.FC = () => {
                   backgroundColor: isGuest ? "#F59E0B" : "#10B981",
                 }}
               />
-              <span style={{ fontSize: "0.7rem", color: isGuest ? "#FBBF24" : "#6EE7B7" }}>
+              <span suppressHydrationWarning style={{ fontSize: "0.7rem", color: isGuest ? "#FBBF24" : "#6EE7B7" }}>
                 {isGuest ? "Guest Profile" : "Cloud Sync Active"}
               </span>
             </div>

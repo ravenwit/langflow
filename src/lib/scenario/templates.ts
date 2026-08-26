@@ -47,11 +47,11 @@ export function getFallbackScenario(domain: string, context: string, cefrLevel: 
     domain_tag: domain,
     context_tag: context,
     difficulty_level: cefrLevel as Scenario["difficulty_level"],
-    target_grammar_concepts: [],
-    target_vocabulary: [],
-    scenario_premise: `A simple introductory conversation about ${domain} in the context of ${context}.`,
-    scenario_premise_l1: `A simple introductory conversation about ${domain} in the context of ${context}.`,
+    target_grammar_concepts: ["SATZKLAMMER_V2", "AKKUSATIV_OBJEKT"],
+    target_vocabulary: ["das Modell", "die Simulation", "optimieren"],
+    scenario_premise: `Ein einführendes Fachgespräch über ${domain} im Kontext ${context}.`,
+    scenario_premise_l1: `An introductory conversation exploring ${domain} in the context of ${context}.`,
     dialogue_turns: dialogueTurns,
-    review_concepts_embedded: [],
+    review_concepts_embedded: ["SATZKLAMMER_V2"],
   };
 }
