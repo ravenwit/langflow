@@ -86,6 +86,7 @@ function LangFlowApp() {
   useEffect(() => {
     if (!user?.id) return;
     const uid = user.id;
+    let isCurrent = true;
 
     // Load from user storage immediately
     const loadedProfile = loadUserProfile(uid);
@@ -103,7 +104,7 @@ function LangFlowApp() {
 
     // Background sync from remote Supabase if online
     apiClient.fetchUserProfile(uid).then((res) => {
-      if (res.success && res.data?.found && res.data.profile) {
+      if (isCurrent && res.success && res.data?.found && res.data.profile) {
         setUserProfile((prev) => ({
           ...prev,
           ...res.data!.profile,
@@ -111,6 +112,10 @@ function LangFlowApp() {
         }));
       }
     });
+
+    return () => {
+      isCurrent = false;
+    };
   }, [user?.id]);
 
   // Recompute retrievability and due card counts dynamically
