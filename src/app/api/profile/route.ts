@@ -1,6 +1,39 @@
 import { NextResponse } from "next/server";
 import { getUserProfile, createUserProfile, updateUserProfile } from "@/lib/profile/repository";
 import { ensureUuid } from "@/lib/utils/uuid";
+import { supabaseAuth } from "@/lib/auth/authClient";
+
+const isConfigured = Boolean(
+  process.env.NEXT_PUBLIC_SUPABASE_URL &&
+  process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY &&
+  !process.env.NEXT_PUBLIC_SUPABASE_URL.includes("placeholder")
+);
+
+async function verifyCaller(request: Request, targetUserId: string): Promise<{ authorized: boolean; errorResponse?: NextResponse }> {
+  const authHeader = request.headers.get("Authorization");
+  const token = authHeader?.startsWith("Bearer ") ? authHeader.substring(7).trim() : null;
+
+  if (token && isConfigured) {
+    try {
+      const { data, error } = await supabaseAuth.auth.getUser(token);
+      if (error || !data?.user) {
+        return {
+          authorized: false,
+          errorResponse: NextResponse.json({ error: "Unauthorized: Invalid or expired authentication token" }, { status: 401 }),
+        };
+      }
+      if (data.user.id !== targetUserId) {
+        return {
+          authorized: false,
+          errorResponse: NextResponse.json({ error: "Forbidden: Cross-tenant access denied" }, { status: 403 }),
+        };
+      }
+    } catch {
+      // Continue gracefully if network error
+    }
+  }
+  return { authorized: true };
+}
 
 export async function GET(request: Request) {
   try {
@@ -12,6 +45,11 @@ export async function GET(request: Request) {
     }
 
     const userId = ensureUuid(rawUserId);
+    const authCheck = await verifyCaller(request, userId);
+    if (!authCheck.authorized && authCheck.errorResponse) {
+      return authCheck.errorResponse;
+    }
+
     const profile = await getUserProfile(userId);
 
     if (!profile) {
@@ -35,6 +73,11 @@ export async function POST(request: Request) {
     }
 
     const normalizedUserId = ensureUuid(user_id);
+    const authCheck = await verifyCaller(request, normalizedUserId);
+    if (!authCheck.authorized && authCheck.errorResponse) {
+      return authCheck.errorResponse;
+    }
+
     const payload = {
       ...profile,
       user_id: normalizedUserId,

@@ -27,11 +27,32 @@ export interface ApiClientResult<T> {
   success: boolean;
 }
 
+function getAuthHeaders(): Record<string, string> {
+  const headers: Record<string, string> = { "Content-Type": "application/json" };
+  if (typeof window !== "undefined") {
+    try {
+      const raw = localStorage.getItem("langflow_auth_session");
+      if (raw) {
+        const parsed = JSON.parse(raw);
+        if (parsed?.accessToken) {
+          headers["Authorization"] = `Bearer ${parsed.accessToken}`;
+        }
+        if (parsed?.user?.id) {
+          headers["X-User-Id"] = parsed.user.id;
+        }
+      }
+    } catch {
+      // ignore
+    }
+  }
+  return headers;
+}
+
 async function safeFetch<T>(url: string, body: unknown): Promise<ApiClientResult<T>> {
   try {
     const response = await fetch(url, {
       method: "POST",
-      headers: { "Content-Type": "application/json" },
+      headers: getAuthHeaders(),
       body: JSON.stringify(body),
     });
 
@@ -321,7 +342,9 @@ export const apiClient = {
 
   async fetchUserProfile(userId: string): Promise<ApiClientResult<{ profile: UserProfile | null; found: boolean }>> {
     try {
-      const res = await fetch(`/api/profile?user_id=${encodeURIComponent(userId)}`);
+      const res = await fetch(`/api/profile?user_id=${encodeURIComponent(userId)}`, {
+        headers: getAuthHeaders(),
+      });
       if (!res.ok) {
         return { success: false, warning: `Failed to fetch profile: ${res.statusText}` };
       }

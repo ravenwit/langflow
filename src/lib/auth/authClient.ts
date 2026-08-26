@@ -1,5 +1,5 @@
 import { createClient } from "@supabase/supabase-js";
-import { generateUuid, ensureUuid } from "@/lib/utils/uuid";
+import { generateUuid, ensureUuid, toDeterministicUuid } from "@/lib/utils/uuid";
 import type { AuthUser, AuthSession, LoginCredentials, SignUpCredentials, AuthError } from "./types";
 
 if (typeof globalThis.WebSocket === "undefined") {
@@ -118,11 +118,15 @@ export const authClient = {
   },
 
   async signUp(credentials: SignUpCredentials): Promise<{ user: AuthUser | null; error: AuthError | null }> {
-    const { email, password = "LangFlowDefaultPassword!123", displayName } = credentials;
-    const normalizedEmail = email.trim().toLowerCase();
+    const { email, password, displayName } = credentials;
+    const normalizedEmail = email?.trim().toLowerCase();
 
     if (!normalizedEmail || !normalizedEmail.includes("@")) {
       return { user: null, error: { message: "Please provide a valid email address." } };
+    }
+
+    if (!password || password.length < 6) {
+      return { user: null, error: { message: "Password must be at least 6 characters." } };
     }
 
     if (isConfigured) {
@@ -162,9 +166,9 @@ export const authClient = {
       }
     }
 
-    // Local account registration fallback
+    // Local account registration fallback (deterministic UUID based on email for offline continuity)
     const localUser: AuthUser = {
-      id: ensureUuid(generateUuid()),
+      id: toDeterministicUuid(`local_${normalizedEmail}`),
       email: normalizedEmail,
       displayName: displayName || normalizedEmail.split("@")[0] || "German Scholar",
       isGuest: false,
@@ -177,11 +181,15 @@ export const authClient = {
   },
 
   async signIn(credentials: LoginCredentials): Promise<{ user: AuthUser | null; error: AuthError | null }> {
-    const { email, password = "LangFlowDefaultPassword!123" } = credentials;
-    const normalizedEmail = email.trim().toLowerCase();
+    const { email, password } = credentials;
+    const normalizedEmail = email?.trim().toLowerCase();
 
     if (!normalizedEmail || !normalizedEmail.includes("@")) {
       return { user: null, error: { message: "Please enter a valid email address." } };
+    }
+
+    if (!password) {
+      return { user: null, error: { message: "Please enter your password." } };
     }
 
     if (isConfigured) {
@@ -214,13 +222,13 @@ export const authClient = {
           return { user: authUser, error: null };
         }
       } catch (err: any) {
-        console.warn("Supabase signIn failed, using local auth fallback:", err);
+        console.warn("Supabase signIn network failed, using local auth fallback:", err);
       }
     }
 
-    // Local sign-in fallback (deterministic UUID based on email for offline stability)
+    // Local sign-in fallback (deterministic UUID based on email for offline continuity)
     const localUser: AuthUser = {
-      id: ensureUuid(generateUuid()),
+      id: toDeterministicUuid(`local_${normalizedEmail}`),
       email: normalizedEmail,
       displayName: normalizedEmail.split("@")[0],
       isGuest: false,

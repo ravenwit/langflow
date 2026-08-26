@@ -319,23 +319,70 @@ CREATE TRIGGER trg_feedback_logs_updated_at BEFORE UPDATE ON feedback_logs
 -- 13. PERMISSIONS & ROW LEVEL SECURITY (RLS) CONFIGURATION
 -- ============================================================
 GRANT USAGE ON SCHEMA public TO postgres, anon, authenticated, service_role;
-GRANT ALL PRIVILEGES ON ALL TABLES IN SCHEMA public TO postgres, anon, authenticated, service_role;
-GRANT ALL PRIVILEGES ON ALL SEQUENCES IN SCHEMA public TO postgres, anon, authenticated, service_role;
-GRANT ALL PRIVILEGES ON ALL ROUTINES IN SCHEMA public TO postgres, anon, authenticated, service_role;
 
-ALTER DEFAULT PRIVILEGES IN SCHEMA public GRANT ALL ON TABLES TO postgres, anon, authenticated, service_role;
-ALTER DEFAULT PRIVILEGES IN SCHEMA public GRANT ALL ON SEQUENCES TO postgres, anon, authenticated, service_role;
-ALTER DEFAULT PRIVILEGES IN SCHEMA public GRANT ALL ON ROUTINES TO postgres, anon, authenticated, service_role;
+-- Full administrative permissions for service_role and postgres
+GRANT ALL PRIVILEGES ON ALL TABLES IN SCHEMA public TO postgres, service_role;
+GRANT ALL PRIVILEGES ON ALL SEQUENCES IN SCHEMA public TO postgres, service_role;
+GRANT ALL PRIVILEGES ON ALL ROUTINES IN SCHEMA public TO postgres, service_role;
 
-ALTER TABLE IF EXISTS user_profiles DISABLE ROW LEVEL SECURITY;
-ALTER TABLE IF EXISTS vocabulary_items DISABLE ROW LEVEL SECURITY;
-ALTER TABLE IF EXISTS grammar_concepts DISABLE ROW LEVEL SECURITY;
-ALTER TABLE IF EXISTS scenarios DISABLE ROW LEVEL SECURITY;
-ALTER TABLE IF EXISTS session_states DISABLE ROW LEVEL SECURITY;
-ALTER TABLE IF EXISTS session_summaries DISABLE ROW LEVEL SECURITY;
-ALTER TABLE IF EXISTS turn_deliveries DISABLE ROW LEVEL SECURITY;
-ALTER TABLE IF EXISTS kinesthetic_task_logs DISABLE ROW LEVEL SECURITY;
-ALTER TABLE IF EXISTS oral_performances DISABLE ROW LEVEL SECURITY;
-ALTER TABLE IF EXISTS cognitive_load_logs DISABLE ROW LEVEL SECURITY;
-ALTER TABLE IF EXISTS progression_logs DISABLE ROW LEVEL SECURITY;
-ALTER TABLE IF EXISTS feedback_logs DISABLE ROW LEVEL SECURITY;
+-- Enable Row Level Security (RLS) on all user-specific data tables
+ALTER TABLE IF EXISTS user_profiles ENABLE ROW LEVEL SECURITY;
+ALTER TABLE IF EXISTS vocabulary_items ENABLE ROW LEVEL SECURITY;
+ALTER TABLE IF EXISTS grammar_concepts ENABLE ROW LEVEL SECURITY;
+ALTER TABLE IF EXISTS scenarios ENABLE ROW LEVEL SECURITY;
+ALTER TABLE IF EXISTS session_states ENABLE ROW LEVEL SECURITY;
+ALTER TABLE IF EXISTS session_summaries ENABLE ROW LEVEL SECURITY;
+ALTER TABLE IF EXISTS turn_deliveries ENABLE ROW LEVEL SECURITY;
+ALTER TABLE IF EXISTS kinesthetic_task_logs ENABLE ROW LEVEL SECURITY;
+ALTER TABLE IF EXISTS oral_performances ENABLE ROW LEVEL SECURITY;
+ALTER TABLE IF EXISTS cognitive_load_logs ENABLE ROW LEVEL SECURITY;
+ALTER TABLE IF EXISTS progression_logs ENABLE ROW LEVEL SECURITY;
+ALTER TABLE IF EXISTS feedback_logs ENABLE ROW LEVEL SECURITY;
+
+-- Allow read-only access to global reference catalogs
+GRANT SELECT ON TABLE grammar_concepts TO anon, authenticated;
+
+-- Grant scoped access to authenticated users
+GRANT SELECT, INSERT, UPDATE, DELETE ON TABLE user_profiles TO authenticated;
+GRANT SELECT, INSERT, UPDATE, DELETE ON TABLE vocabulary_items TO authenticated;
+GRANT SELECT, INSERT, UPDATE, DELETE ON TABLE session_states TO authenticated;
+GRANT SELECT, INSERT, UPDATE, DELETE ON TABLE session_summaries TO authenticated;
+GRANT SELECT, INSERT, UPDATE, DELETE ON TABLE turn_deliveries TO authenticated;
+GRANT SELECT, INSERT, UPDATE, DELETE ON TABLE kinesthetic_task_logs TO authenticated;
+GRANT SELECT, INSERT, UPDATE, DELETE ON TABLE oral_performances TO authenticated;
+GRANT SELECT, INSERT, UPDATE, DELETE ON TABLE cognitive_load_logs TO authenticated;
+GRANT SELECT, INSERT, UPDATE, DELETE ON TABLE progression_logs TO authenticated;
+GRANT SELECT, INSERT, UPDATE, DELETE ON TABLE feedback_logs TO authenticated;
+GRANT SELECT, INSERT, UPDATE, DELETE ON TABLE scenarios TO authenticated;
+
+-- Multi-Tenant Row Level Security Policies
+CREATE POLICY "user_profiles_isolation" ON user_profiles
+  FOR ALL TO authenticated
+  USING (auth.uid() = user_id)
+  WITH CHECK (auth.uid() = user_id);
+
+CREATE POLICY "vocabulary_items_isolation" ON vocabulary_items
+  FOR ALL TO authenticated
+  USING (auth.uid() = user_id)
+  WITH CHECK (auth.uid() = user_id);
+
+CREATE POLICY "session_states_isolation" ON session_states
+  FOR ALL TO authenticated
+  USING (auth.uid() = user_id)
+  WITH CHECK (auth.uid() = user_id);
+
+CREATE POLICY "session_summaries_isolation" ON session_summaries
+  FOR ALL TO authenticated
+  USING (auth.uid() = user_id)
+  WITH CHECK (auth.uid() = user_id);
+
+CREATE POLICY "oral_performances_isolation" ON oral_performances
+  FOR ALL TO authenticated
+  USING (auth.uid() = user_id)
+  WITH CHECK (auth.uid() = user_id);
+
+CREATE POLICY "scenarios_isolation" ON scenarios
+  FOR ALL TO authenticated
+  USING (user_id IS NULL OR auth.uid() = user_id)
+  WITH CHECK (auth.uid() = user_id);
+

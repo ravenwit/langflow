@@ -239,8 +239,6 @@ export function saveUserLlmConfig(userId: string, config: LLMConfig): void {
   try {
     const key = getStorageKey(userId, "llm_config");
     localStorage.setItem(key, JSON.stringify(config));
-    // Also save global fallback for backward compatibility
-    localStorage.setItem("langflow_llm_config", JSON.stringify(config));
   } catch (e) {
     console.warn(`Failed to save LLM config for ${userId}:`, e);
   }
@@ -252,7 +250,7 @@ export function loadUserLlmConfig(userId: string): LLMConfig {
   }
   try {
     const key = getStorageKey(userId, "llm_config");
-    const raw = localStorage.getItem(key) || localStorage.getItem("langflow_llm_config");
+    const raw = localStorage.getItem(key);
     if (!raw) return { provider: "mistral", apiKey: "", model: "mistral-small-latest" };
     return JSON.parse(raw);
   } catch {
@@ -261,8 +259,20 @@ export function loadUserLlmConfig(userId: string): LLMConfig {
 }
 
 // -------------------------------------------------------------
-// 6. Guest to Authenticated Account Migration
+// 6. User Data Cleanup & Guest to Authenticated Account Migration
 // -------------------------------------------------------------
+export function clearUserData(userId: string): void {
+  if (typeof window === "undefined" || !userId) return;
+  try {
+    const keys = ["profile", "scaffolding", "flashcards", "grammar_dimensions", "llm_config"];
+    for (const k of keys) {
+      localStorage.removeItem(getStorageKey(userId, k));
+    }
+  } catch (e) {
+    console.warn(`Failed to clear user data for ${userId}:`, e);
+  }
+}
+
 export function migrateGuestDataToUser(guestUserId: string, newUserId: string): void {
   if (typeof window === "undefined") return;
   if (!guestUserId || !newUserId || guestUserId === newUserId) return;
@@ -278,7 +288,12 @@ export function migrateGuestDataToUser(guestUserId: string, newUserId: string): 
     saveUserScaffolding(newUserId, guestScaffolding.scaffolding, guestScaffolding.ttsSpeed);
     saveUserFlashcards(newUserId, guestCards);
     saveUserGrammar(newUserId, guestGrammar);
-    saveUserLlmConfig(newUserId, guestLlm);
+    if (guestLlm.apiKey) {
+      saveUserLlmConfig(newUserId, guestLlm);
+    }
+
+    // Clean up temporary guest records to prevent storage quota leakage
+    clearUserData(guestUserId);
 
     console.log(`Successfully migrated guest data (${guestUserId}) to authenticated user (${newUserId})`);
   } catch (err) {
