@@ -164,7 +164,9 @@ export async function fetchAvailableModels(
       }
       const data = (await res.json()) as { data?: Array<{ id: string; name?: string; description?: string; capabilities?: { completion_chat?: boolean } }> };
       const rawList = data.data || [];
-      const chatModels = rawList.filter((m) => m.capabilities?.completion_chat !== false && !m.id.includes("ocr") && !m.id.includes("embed") && !m.id.includes("transcribe") && !m.id.includes("tts"));
+      const chatModels = rawList.filter((m) => 
+        (m.capabilities?.completion_chat === true || (m.capabilities?.completion_chat === undefined && !m.id.includes("ocr") && !m.id.includes("embed") && !m.id.includes("transcribe") && !m.id.includes("tts") && !m.id.includes("voxtral")))
+      );
 
       const mapped: ModelDescriptor[] = chatModels.map((m) => {
         const isRec = m.id.includes("small-latest") || m.id.includes("large-latest");

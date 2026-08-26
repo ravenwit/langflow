@@ -25,17 +25,21 @@ HARD CONSTRAINTS:
   - "speaker": "AI_AGENT" or "USER"
   - "text_de": Natural German sentence
   - "text_l1": Natural English translation
-  - "word_card_set": array of word tokens, each with:
-      - "word_de": string (token as it appears)
-      - "lemma_de": string (base dictionary form, e.g. "lernen", "sein")
-      - "meaning_l1": string (contextual English translation)
-      - "grammatical_role": string (e.g. "SUBJ", "VERB", "AKK-OBJ", "PRED-ADJ", "PREP")
-      - "part_of_speech": string (e.g. "Predicate Adjective", "Copula Verb", "Demonstrative Pronoun")
-      - "morphology": string (e.g. "Nom. Sg. Neut.", "3rd Person Sg. Present")
-      - "rule_explanation": string (clear German grammar rule for this constituent)
-      - "correct_position": integer (0-indexed position)
-- Keep visual_cue_ref concise (e.g. short SVG data URI or null).
-- OUTPUT FORMAT: Return a valid JSON object matching the Scenario schema exactly. Ensure valid JSON syntax with no unescaped quotes.`;
+- OUTPUT FORMAT: Return a valid JSON object matching this schema exactly:
+{
+  "scenario_id": "sc-${Date.now()}",
+  "domain_tag": "${domain.domain_label}",
+  "context_tag": "${ctx.label}",
+  "difficulty_level": "${cefr_level}",
+  "scenario_premise": "Short German premise description",
+  "scenario_premise_l1": "Short English premise description",
+  "target_grammar_concepts": ["concept1", "concept2"],
+  "target_vocabulary": ["word1", "word2"],
+  "dialogue_turns": [
+    { "speaker": "AI_AGENT", "text_de": "...", "text_l1": "..." },
+    { "speaker": "USER", "text_de": "...", "text_l1": "..." }
+  ]
+}`;
 
   const userBlock = `Generate a German language learning scenario with these parameters:
 

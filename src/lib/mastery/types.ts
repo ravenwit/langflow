@@ -91,6 +91,11 @@ export interface CognitiveProfile {
 
 export interface UserProfile {
   user_id: string;
+  name?: string;
+  cefr_level?: CefrLevel;
+  cefr_sub_level?: string;
+  current_streak_days?: number;
+  storyline_mode_active?: boolean;
   current_month_phase: number;
   cognitive_profile: CognitiveProfile;
   interest_domains: InterestDomain[];

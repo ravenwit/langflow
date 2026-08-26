@@ -301,14 +301,42 @@ export const apiClient = {
     }
   },
 
-  async getOfflineQueueStatus(userId?: string): Promise<ApiClientResult<{ count: number; pending: any[] }>> {
+  async askTutor(params: {
+    query: string;
+    history?: any[];
+    llmConfig?: LLMConfig;
+  }): Promise<ApiClientResult<any>> {
+    return safeFetch<any>("/api/tutor", params);
+  },
+
+  async processSandboxTurn(params: {
+    presetId?: string;
+    customPreset?: any;
+    utterance: string;
+    history?: any[];
+    llmConfig?: LLMConfig;
+  }): Promise<ApiClientResult<any>> {
+    return safeFetch<any>("/api/sandbox", params);
+  },
+
+  async fetchUserProfile(userId: string): Promise<ApiClientResult<{ profile: UserProfile | null; found: boolean }>> {
     try {
-      const pending = await getPendingMasteryMutations(userId);
-      const count = await getOfflineQueueSize(userId);
-      return { success: true, data: { count, pending } };
-    } catch (err: unknown) {
-      const errorMsg = err instanceof Error ? err.message : String(err);
-      return { success: false, warning: errorMsg };
+      const res = await fetch(`/api/profile?user_id=${encodeURIComponent(userId)}`);
+      if (!res.ok) {
+        return { success: false, warning: `Failed to fetch profile: ${res.statusText}` };
+      }
+      const data = await res.json();
+      return { success: true, data };
+    } catch (err: any) {
+      return { success: false, warning: `Network error fetching profile: ${err?.message}` };
     }
   },
+
+  async saveUserProfileFull(userId: string, profile: Partial<UserProfile>): Promise<ApiClientResult<{ profile: UserProfile }>> {
+    return safeFetch<{ profile: UserProfile }>("/api/profile", {
+      user_id: userId,
+      profile,
+    });
+  },
 };
+
