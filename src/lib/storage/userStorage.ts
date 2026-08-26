@@ -66,13 +66,15 @@ export function saveUserProfile(userId: string, profile: Partial<UserProfile>): 
       }));
     }
     if (merged.cognitive_profile) {
+      const lag = merged.cognitive_profile.average_processing_lag_ms;
       merged.cognitive_profile.average_processing_lag_ms = Math.max(
         500,
-        Math.min(10000, isNaN(merged.cognitive_profile.average_processing_lag_ms) ? 2200 : merged.cognitive_profile.average_processing_lag_ms)
+        Math.min(10000, typeof lag === "number" && !isNaN(lag) ? lag : 2200)
       );
+      const comfort = merged.cognitive_profile.oral_production_comfort;
       merged.cognitive_profile.oral_production_comfort = Math.max(
         0.0,
-        Math.min(1.0, isNaN(merged.cognitive_profile.oral_production_comfort) ? 0.45 : merged.cognitive_profile.oral_production_comfort)
+        Math.min(1.0, typeof comfort === "number" && !isNaN(comfort) ? comfort : 0.45)
       );
     }
 

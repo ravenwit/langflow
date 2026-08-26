@@ -9,7 +9,7 @@ import type { OralRequest, OralResponse } from "@/app/api/oral/route";
 import type { CognitiveLoadRequest, CognitiveLoadResponse } from "@/app/api/cognitive-load/route";
 import type { FeedbackRequest, FeedbackResponse } from "@/lib/feedback/types";
 import type { UIStateRequest, UIStateResponse } from "@/app/api/ui-state/route";
-import type { VocabularyItem, GrammarConcept } from "@/lib/mastery/types";
+import type { VocabularyItem, GrammarConcept, UserProfile } from "@/lib/mastery/types";
 import {
   writeThroughVocabularyUpdate,
   writeThroughVocabularyInsert,

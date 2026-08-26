@@ -105,6 +105,7 @@ export interface UserProfile {
   session_log: SessionSummary[];
   total_sessions: number;
   total_minutes: number;
+  scaffolding_config?: Record<string, unknown>;
   created_at?: string;
   updated_at?: string;
 }

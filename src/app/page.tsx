@@ -133,22 +133,16 @@ function LangFlowApp() {
   const learningVocabCount = flashcards.filter((c) => isCardDue(c) || c.consecutive_correct < 2).length;
 
   const [feedback, setFeedback] = useState<FeedbackPackage>({
-    recast_utterance: "Ich habe das Modell heute sorgfältig optimiert.",
-    focus_target: "das Modell",
-    contrastive_notes: ["Use neuter definite article 'das' for 'Modell'."],
-    confidence_rating: 0.92,
-    modality_escalation_needed: false,
-    breakdown: {
-      lemma: "Modell",
-      word_class: "NOUN",
-      inflection_pattern: "das Modell, des Modells, die Modelle",
-      rule_explanation: "Neuter noun taking 'das' in Nominative and Accusative singular.",
-      synthetic_template: "Ich habe [das Modell] optimiert.",
-    },
+    primary_message: "Ich habe das Modell heute sorgfältig optimiert.",
+    grammar_correction: "Akkusativ: 'das Modell' (Neutrum)",
+    rule_reminder: "Neuter noun taking 'das' in Nominative and Accusative singular.",
+    pronunciation_note: "Achten Sie auf das kurze 'o' in Modell.",
+    codeswitching_note: [],
   });
 
   const [scenario, setScenario] = useState<Scenario>({
     scenario_id: ensureUuid("sc-academic-01"),
+    generated_at: new Date().toISOString(),
     domain_tag: "computational physics",
     context_tag: "lab collaboration",
     difficulty_level: "A2",
@@ -158,26 +152,27 @@ function LangFlowApp() {
     scenario_premise_l1: "You are presenting simulation results to your German advisor.",
     dialogue_turns: [
       {
-        turn_index: 0,
-        speaker_role: "ADVISOR",
+        speaker: "AI_AGENT",
         text_de: "Guten Morgen! Haben Sie das neue Modell für die Simulation vorbereitet?",
         text_l1: "Good morning! Have you prepared the new model for the simulation?",
-        target_response_pattern: "Ja, ich habe das Modell heute optimiert.",
-        target_response_l1: "Yes, I have optimized the model today.",
-        key_vocabulary_indices: [5, 9],
-        grammar_focus_tokens: ["Haben", "vorbereitet"],
-        audio_prompt_url: "",
+        word_card_set: [
+          { word_de: "Ich", grammatical_role: "SUBJECT", correct_position: 0 },
+          { word_de: "habe", grammatical_role: "AUXILIARY_VERB", correct_position: 1 },
+          { word_de: "das Modell", grammatical_role: "ACCUSATIVE_OBJECT", correct_position: 2 },
+          { word_de: "heute", grammatical_role: "ADVERB_TIME", correct_position: 3 },
+          { word_de: "optimiert", grammatical_role: "PAST_PARTICIPLE", correct_position: 4 },
+        ],
       },
       {
-        turn_index: 1,
-        speaker_role: "ADVISOR",
+        speaker: "AI_AGENT",
         text_de: "Ausgezeichnet. Wie sind die ersten Ergebnisse der Phasenraum-Analyse?",
         text_l1: "Excellent. How are the initial results of the phase-space analysis?",
-        target_response_pattern: "Die Ergebnisse zeigen eine stabile Konvergenz.",
-        target_response_l1: "The results show stable convergence.",
-        key_vocabulary_indices: [4, 6],
-        grammar_focus_tokens: ["zeigen", "stabile"],
-        audio_prompt_url: "",
+        word_card_set: [
+          { word_de: "Die Ergebnisse", grammatical_role: "SUBJECT", correct_position: 0 },
+          { word_de: "zeigen", grammatical_role: "MAIN_VERB", correct_position: 1 },
+          { word_de: "eine stabile", grammatical_role: "ACCUSATIVE_ADJECTIVE", correct_position: 2 },
+          { word_de: "Konvergenz", grammatical_role: "ACCUSATIVE_OBJECT", correct_position: 3 },
+        ],
       },
     ],
     review_concepts_embedded: ["SATZKLAMMER_V2"],
@@ -186,20 +181,26 @@ function LangFlowApp() {
   const [activeTurnIndex, setActiveTurnIndex] = useState<number>(0);
   const activeTurn = scenario.dialogue_turns[activeTurnIndex] || scenario.dialogue_turns[0];
 
-  const dispatchEvent = (type: UIEventType, payload?: Record<string, unknown>) => {
-    const nextState = transition(currentState, { type, ...payload } as any);
-    setCurrentState(nextState);
+  const dispatchEvent = (type: UIEventType) => {
+    const res = transition(currentState, type);
+    if (res.valid) {
+      setCurrentState(res.to);
+    }
   };
 
   const handleStartNextSession = async () => {
     try {
-      const interests = userProfile.interest_domains?.map((d) => d.domain_label) || ["academic research"];
       const res = await apiClient.generateScenario({
-        domain_tag: interests[0] || "computational physics",
-        context_tag: "colleague discussion",
-        difficulty_level: (userProfile.cefr_sub_level?.split(".")[0] as any) || "A2",
-        interest_domains: interests,
-        llm_config: llmConfig.apiKey ? llmConfig : undefined,
+        interest_domains: userProfile.interest_domains || [],
+        daily_contexts: userProfile.daily_contexts || [],
+        review_queue: [],
+        all_vocabulary: [],
+        cognitive_load_index: 0.2,
+        month_phase: userProfile.cognitive_profile?.current_month_phase || 1,
+        new_items_introduced_this_session: 0,
+        llm_provider: llmConfig.provider,
+        llm_api_key: llmConfig.apiKey,
+        llm_model: llmConfig.model,
       });
 
       if (res.success && res.data?.scenario) {
@@ -296,9 +297,9 @@ function LangFlowApp() {
   const advanceTurnOrState = () => {
     if (activeTurnIndex < scenario.dialogue_turns.length - 1) {
       setActiveTurnIndex((prev) => prev + 1);
-      dispatchEvent("ADVANCE_NEXT_TURN");
+      dispatchEvent("USER_DISMISSES");
     } else {
-      dispatchEvent("ALL_TURNS_COMPLETED");
+      dispatchEvent("SESSION_COMPLETE");
     }
   };
 
@@ -490,45 +491,44 @@ function LangFlowApp() {
               />
             )}
 
-            {currentState === "DELIVERY" && (
+            {currentState === "DELIVERY_AUDITORY_VISUAL" && (
               <DeliveryState
                 turn={activeTurn}
-                currentTurnIndex={activeTurnIndex}
-                totalTurns={scenario.dialogue_turns.length}
-                ttsSpeed={ttsSpeed}
-                onAudioEnded={() => dispatchEvent("AUDIO_DELIVERY_ENDED")}
+                scaffolding={scaffolding}
+                playbackSpeed={ttsSpeed}
+                onAudioComplete={() => dispatchEvent("AUDIO_COMPLETE")}
               />
             )}
 
             {currentState === "COMPREHENSION_GATE" && (
               <ComprehensionGateState
-                turn={activeTurn}
-                onYes={() => dispatchEvent("USER_INDICATES_COMPREHENSION")}
-                onNo={() => dispatchEvent("USER_INDICATES_NON_COMPREHENSION")}
+                sentenceDe={activeTurn.text_de}
+                sentenceL1={scaffolding.show_l1_translation ? activeTurn.text_l1 : undefined}
+                onYes={() => dispatchEvent("USER_SELECTS_YES")}
+                onReplay={() => dispatchEvent("USER_SELECTS_REPLAY")}
+                onExplain={() => dispatchEvent("USER_SELECTS_EXPLAIN")}
               />
             )}
 
             {currentState === "ANALYTIC_BREAKDOWN" && (
               <AnalyticBreakdownState
                 turn={activeTurn}
-                onContinue={() => dispatchEvent("BREAKDOWN_ACKNOWLEDGED")}
+                onComplete={() => dispatchEvent("BREAKDOWN_COMPLETE")}
               />
             )}
 
             {currentState === "KINESTHETIC_WORDCARD" && (
               <KinestheticWordcardState
                 turn={activeTurn}
-                onSuccess={() => dispatchEvent("WORD_CARD_SUCCESS")}
-                onHelp={() => dispatchEvent("HELP_TRIGGERED")}
-                onSkip={() => dispatchEvent("TASK_SKIPPED")}
+                presorted={scaffolding.word_cards_presorted}
+                onTaskComplete={() => dispatchEvent("TASK_COMPLETE")}
+                onTaskSkipped={() => dispatchEvent("TASK_SKIPPED")}
               />
             )}
 
             {currentState === "KINESTHETIC_CLASSIFICATION" && (
               <KinestheticClassificationState
-                turn={activeTurn}
-                onSuccess={() => dispatchEvent("CLASSIFICATION_SUCCESS")}
-                onSkip={() => dispatchEvent("TASK_SKIPPED")}
+                onComplete={() => dispatchEvent("TASK_COMPLETE")}
               />
             )}
 
