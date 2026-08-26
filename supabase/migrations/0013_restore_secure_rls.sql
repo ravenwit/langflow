@@ -3,6 +3,8 @@
 -- ============================================================
 
 -- 1. Re-enable Row Level Security (RLS) on all user tables
+ALTER TABLE IF EXISTS scenarios ADD COLUMN IF NOT EXISTS user_id UUID REFERENCES user_profiles(user_id) ON DELETE CASCADE;
+
 ALTER TABLE IF EXISTS user_profiles ENABLE ROW LEVEL SECURITY;
 ALTER TABLE IF EXISTS vocabulary_items ENABLE ROW LEVEL SECURITY;
 ALTER TABLE IF EXISTS grammar_concepts ENABLE ROW LEVEL SECURITY;
