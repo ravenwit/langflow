@@ -325,6 +325,16 @@ GRANT ALL PRIVILEGES ON ALL TABLES IN SCHEMA public TO postgres, service_role;
 GRANT ALL PRIVILEGES ON ALL SEQUENCES IN SCHEMA public TO postgres, service_role;
 GRANT ALL PRIVILEGES ON ALL ROUTINES IN SCHEMA public TO postgres, service_role;
 
+-- Ensure user_id column exists on all tenant-specific tables
+ALTER TABLE IF EXISTS scenarios ADD COLUMN IF NOT EXISTS user_id UUID REFERENCES user_profiles(user_id) ON DELETE CASCADE;
+ALTER TABLE IF EXISTS vocabulary_items ADD COLUMN IF NOT EXISTS user_id UUID REFERENCES user_profiles(user_id) ON DELETE CASCADE;
+ALTER TABLE IF EXISTS oral_performances ADD COLUMN IF NOT EXISTS user_id UUID REFERENCES user_profiles(user_id) ON DELETE CASCADE;
+ALTER TABLE IF EXISTS cognitive_load_logs ADD COLUMN IF NOT EXISTS user_id UUID REFERENCES user_profiles(user_id) ON DELETE CASCADE;
+ALTER TABLE IF EXISTS turn_deliveries ADD COLUMN IF NOT EXISTS user_id UUID REFERENCES user_profiles(user_id) ON DELETE CASCADE;
+ALTER TABLE IF EXISTS kinesthetic_task_logs ADD COLUMN IF NOT EXISTS user_id UUID REFERENCES user_profiles(user_id) ON DELETE CASCADE;
+ALTER TABLE IF EXISTS feedback_logs ADD COLUMN IF NOT EXISTS user_id UUID REFERENCES user_profiles(user_id) ON DELETE CASCADE;
+ALTER TABLE IF EXISTS progression_logs ADD COLUMN IF NOT EXISTS user_id UUID REFERENCES user_profiles(user_id) ON DELETE CASCADE;
+
 -- Enable Row Level Security (RLS) on all user-specific data tables
 ALTER TABLE IF EXISTS user_profiles ENABLE ROW LEVEL SECURITY;
 ALTER TABLE IF EXISTS vocabulary_items ENABLE ROW LEVEL SECURITY;
@@ -355,6 +365,23 @@ GRANT SELECT, INSERT, UPDATE, DELETE ON TABLE progression_logs TO authenticated;
 GRANT SELECT, INSERT, UPDATE, DELETE ON TABLE feedback_logs TO authenticated;
 GRANT SELECT, INSERT, UPDATE, DELETE ON TABLE scenarios TO authenticated;
 
+-- Drop any existing policies to ensure idempotency
+DROP POLICY IF EXISTS "User profiles self access" ON user_profiles;
+DROP POLICY IF EXISTS "Vocabulary self access" ON vocabulary_items;
+DROP POLICY IF EXISTS "Sessions self access" ON session_states;
+DROP POLICY IF EXISTS "Summaries self access" ON session_summaries;
+DROP POLICY IF EXISTS "user_profiles_isolation" ON user_profiles;
+DROP POLICY IF EXISTS "vocabulary_items_isolation" ON vocabulary_items;
+DROP POLICY IF EXISTS "session_states_isolation" ON session_states;
+DROP POLICY IF EXISTS "session_summaries_isolation" ON session_summaries;
+DROP POLICY IF EXISTS "oral_performances_isolation" ON oral_performances;
+DROP POLICY IF EXISTS "cognitive_load_logs_isolation" ON cognitive_load_logs;
+DROP POLICY IF EXISTS "progression_logs_isolation" ON progression_logs;
+DROP POLICY IF EXISTS "turn_deliveries_isolation" ON turn_deliveries;
+DROP POLICY IF EXISTS "kinesthetic_task_logs_isolation" ON kinesthetic_task_logs;
+DROP POLICY IF EXISTS "feedback_logs_isolation" ON feedback_logs;
+DROP POLICY IF EXISTS "scenarios_isolation" ON scenarios;
+
 -- Multi-Tenant Row Level Security Policies
 CREATE POLICY "user_profiles_isolation" ON user_profiles
   FOR ALL TO authenticated
@@ -378,8 +405,33 @@ CREATE POLICY "session_summaries_isolation" ON session_summaries
 
 CREATE POLICY "oral_performances_isolation" ON oral_performances
   FOR ALL TO authenticated
+  USING (user_id = auth.uid() OR session_id IN (SELECT session_id FROM session_states WHERE user_id = auth.uid()))
+  WITH CHECK (user_id = auth.uid() OR session_id IN (SELECT session_id FROM session_states WHERE user_id = auth.uid()));
+
+CREATE POLICY "cognitive_load_logs_isolation" ON cognitive_load_logs
+  FOR ALL TO authenticated
+  USING (user_id = auth.uid() OR session_id IN (SELECT session_id FROM session_states WHERE user_id = auth.uid()))
+  WITH CHECK (user_id = auth.uid() OR session_id IN (SELECT session_id FROM session_states WHERE user_id = auth.uid()));
+
+CREATE POLICY "progression_logs_isolation" ON progression_logs
+  FOR ALL TO authenticated
   USING (auth.uid() = user_id)
   WITH CHECK (auth.uid() = user_id);
+
+CREATE POLICY "feedback_logs_isolation" ON feedback_logs
+  FOR ALL TO authenticated
+  USING (user_id = auth.uid() OR session_id IN (SELECT session_id FROM session_states WHERE user_id = auth.uid()))
+  WITH CHECK (user_id = auth.uid() OR session_id IN (SELECT session_id FROM session_states WHERE user_id = auth.uid()));
+
+CREATE POLICY "turn_deliveries_isolation" ON turn_deliveries
+  FOR ALL TO authenticated
+  USING (user_id = auth.uid() OR scenario_id IN (SELECT scenario_id FROM scenarios WHERE user_id = auth.uid() OR user_id IS NULL))
+  WITH CHECK (user_id = auth.uid() OR scenario_id IN (SELECT scenario_id FROM scenarios WHERE user_id = auth.uid() OR user_id IS NULL));
+
+CREATE POLICY "kinesthetic_task_logs_isolation" ON kinesthetic_task_logs
+  FOR ALL TO authenticated
+  USING (user_id = auth.uid() OR scenario_id IN (SELECT scenario_id FROM scenarios WHERE user_id = auth.uid() OR user_id IS NULL))
+  WITH CHECK (user_id = auth.uid() OR scenario_id IN (SELECT scenario_id FROM scenarios WHERE user_id = auth.uid() OR user_id IS NULL));
 
 CREATE POLICY "scenarios_isolation" ON scenarios
   FOR ALL TO authenticated
