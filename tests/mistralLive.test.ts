@@ -5,7 +5,7 @@ import { processOralOutputAsync } from "@/lib/oral/processing";
 import { buildFeedbackAsync } from "@/lib/feedback/builder";
 import { DialogueTurn } from "@/lib/scenario/types";
 
-const MISTRAL_KEY = "your_mistral_api_key_here";
+const MISTRAL_KEY = process.env.MISTRAL_API_KEY || "";
 
 async function isNetworkReachable(): Promise<boolean> {
   try {
